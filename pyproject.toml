@@ -4,12 +4,13 @@ version = "0.1.0"
 description = "An AI agent that reads your PDF, remembers it and answers from it, with sources"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=2.25.0",
     "faiss-cpu>=1.16.1",
     "fastapi>=0.169.1",
     "fastembed>=0.10.0",
-    "groq>=1.7.0",
     "langgraph>=1.3.6",
     "numpy>=2.5.5",
+    "openai>=3.76.1",
     "pypdf[crypto]>=7.4.2",
     "tavily-python>=0.8.5",
     "uvicorn>=0.58.0",

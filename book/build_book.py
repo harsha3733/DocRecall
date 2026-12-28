@@ -1,4 +1,4 @@
-"""Prepares the built-in book once, so visitors don't wait. Run: uv run python -m book.build_book progit.pdf"""
+"""Prepares the built-in book once, so visitors don't wait. Run: uv run --env-file .env python -m book.build_book progit.pdf"""
 
 import sys
 from pathlib import Path

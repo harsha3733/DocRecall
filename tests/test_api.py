@@ -4,7 +4,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from docrecall import api
-from docrecall.agent import Answer, LimitReached, Source
+from docrecall.agent import Answer, Source
+from docrecall.models import LimitReached
 from tests.test_ingest import SENTENCE, make_pdf
 
 client = TestClient(api.app)
@@ -51,7 +52,7 @@ def exchanges(count):
 
 
 def test_health():
-    assert client.get("/health").json() == {"status": "ok"}
+    assert client.get("/health").json() == {"status": "ok", "max_pages": 100}
 
 
 def test_answer_comes_with_its_sources(fake_ask):
@@ -101,7 +102,7 @@ def test_other_failures_give_a_plain_message(fake_ask):
 
 def test_an_uploaded_pdf_can_be_asked_about(fake_ask):
     *reading, ready = events(client.post("/documents", content=make_pdf([SENTENCE, SENTENCE])))
-    assert reading == [{"type": "reading", "done": 1, "total": 2}, {"type": "reading", "done": 2, "total": 2}]
+    assert reading == [{"type": "reading", "done": 2, "total": 2}]
     assert (ready["type"], ready["pages"]) == ("ready", 2)
     events(post_question(document_id=ready["document_id"]))
     assert "ordinary words" in fake_ask.calls[0][2].chunks[0].text

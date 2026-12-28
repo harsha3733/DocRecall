@@ -1,6 +1,6 @@
 # About the book in this folder
 
-`chunks.json` and `index.faiss` are made from *Pro Git*, second edition, by Scott Chacon and Ben Straub
+`chunks.json` and the `index-*.faiss` files are made from *Pro Git*, second edition, by Scott Chacon and Ben Straub
 (release 2.1.450). Source: https://github.com/progit/progit2 and https://git-scm.com/book
 
 Licence: Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported,

@@ -75,6 +75,12 @@ test("home offers an upload and the demo, and no questions", async () => {
   expect(screen.getByRole("heading", { name: /Ask your PDF/ })).toBeTruthy();
 });
 
+test("home names the page limit the server has", async () => {
+  replies["/health"] = () => new Response('{"max_pages":100}');
+  render(<App />);
+  expect(await screen.findByText(/Up to 100 pages/)).toBeTruthy();
+});
+
 test("the main point stands out, and the details follow", async () => {
   replies["/ask"] = () => stream({ ...PDF_ANSWER, text: "Rename it with one command [1].\n\nThen check the list." });
   const { container } = await openDemo();

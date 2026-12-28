@@ -6,23 +6,27 @@ const UNREACHABLE = "Could not reach the server. Check your connection and try a
 const RETRY_AFTER = 2000;
 const GIVE_UP_AFTER = 120_000;
 
-async function isAwake() {
+/** What /health says, or null while the server sleeps. */
+async function checkHealth() {
   try {
-    return (await fetch(`${API_URL}/health`)).ok;
+    const response = await fetch(`${API_URL}/health`);
+    return response.ok ? await response.json() : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
 /**
- * Waits until the API answers. The free server sleeps after 15 quiet minutes, takes about 30 seconds to wake, and
+ * Waits until the API answers, and returns what /health says. The free server sleeps after 15 quiet minutes, takes about 30 seconds to wake, and
  * refuses requests until then, so nothing may be sent before this returns.
  */
 export async function wakeUp(onAsleep) {
   const notice = setTimeout(onAsleep, 1500);
   const started = Date.now();
   try {
-    while (!(await isAwake())) {
+    while (true) {
+      const health = await checkHealth();
+      if (health) return health;
       if (!navigator.onLine || Date.now() - started > GIVE_UP_AFTER) throw new Error(UNREACHABLE);
       await new Promise((next) => setTimeout(next, RETRY_AFTER));
     }

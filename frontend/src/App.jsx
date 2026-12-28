@@ -10,15 +10,17 @@ const BOOK = { id: null, title: "Pro Git", pages: 501 };
 const MAX_QUESTIONS = 10; // the same limit as docrecall/api.py
 const REPLAY_PAUSE = 700; // milliseconds between the steps of a saved run
 
-/** Wakes the free server as soon as the page opens. True while that takes long enough to mention. */
-function useWakingUp() {
+/** Wakes the free server as soon as the page opens. Waking is true while that takes long enough to mention. */
+function useServer() {
   const [waking, setWaking] = useState(false);
+  const [maxPages, setMaxPages] = useState(20); // the lower of the two limits, until the server answers
   useEffect(() => {
     wakeUp(() => setWaking(true))
+      .then((health) => health.max_pages && setMaxPages(health.max_pages))
       .catch(() => {}) // asking a question tries again and explains the problem
       .finally(() => setWaking(false));
   }, []);
-  return waking;
+  return { waking, maxPages };
 }
 
 /** Calls onFile with a file dropped anywhere on the page. */
@@ -73,7 +75,7 @@ function Reading({ reading }) {
   );
 }
 
-function Home({ onFile }) {
+function Home({ onFile, maxPages }) {
   return (
     <section className="middle">
       <h1 className="huge">
@@ -82,7 +84,7 @@ function Home({ onFile }) {
       </h1>
       <p>Get the answer, and the page it came from. If it isn't in there, DocRecall looks on the web and tells you so.</p>
       <UploadButton className="button main" onFile={onFile} />
-      <p className="small">Or drop it anywhere. Up to 20 pages, 10 MB. An outside AI service reads it, so please don't use private files.</p>
+      <p className="small">Or drop it anywhere. Up to {maxPages} pages, 10 MB. Outside AI services read it, so please don't use private files.</p>
     </section>
   );
 }
@@ -131,7 +133,7 @@ export default function App() {
   const [reading, setReading] = useState(null); // the PDF being uploaded: its name and the newest event about it
   const [pointedPage, setPointedPage] = useState(null); // the page of the source being looked at
   const [error, setError] = useState("");
-  const waking = useWakingUp();
+  const { waking, maxPages } = useServer();
   const newest = useRef(null);
 
   const busy = asking !== null || reading !== null;
@@ -211,7 +213,7 @@ export default function App() {
 
       <main>
         {reading && <Reading reading={reading} />}
-        {!reading && !doc && <Home onFile={upload} />}
+        {!reading && !doc && <Home onFile={upload} maxPages={maxPages} />}
         {!reading && doc === BOOK && !chatting && (
           <DemoStart onPick={(example) => answerQuestion(example.question, (onEvent) => replay(example, onEvent), true)} />
         )}

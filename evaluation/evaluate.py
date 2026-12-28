@@ -1,4 +1,4 @@
-"""Measures DocRecall. Search only, no model needed: uv run python -m evaluation.evaluate --search"""
+"""Measures DocRecall. Search only: uv run --env-file .env python -m evaluation.evaluate --search"""
 
 import json
 import sys

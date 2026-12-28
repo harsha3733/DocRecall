@@ -19,8 +19,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, StringConstraints
 
-from docrecall.agent import LimitReached, ask
-from docrecall.ingest import MAX_UPLOAD_MB, Document, PdfError, build_document, check_upload, embedding_model, load_document
+from docrecall.agent import ask
+from docrecall.embeddings import LOCAL, embedder, local_model
+from docrecall.ingest import MAX_UPLOAD_MB, Document, PdfError, build_document, check_upload, load_document
+from docrecall.models import LimitReached
 
 MAX_QUESTIONS = 10
 MAX_QUESTION_LENGTH = 500
@@ -36,9 +38,9 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 
-# Loaded once at the start: two visitors loading the model at the same time would not fit in memory
 BOOK = load_document(Path(__file__).parent.parent / "book")
-embedding_model()
+if embedder() is LOCAL:
+    local_model()  # loaded once at the start: two visitors loading it at the same time would not fit in memory
 
 uploads: dict[str, Document] = {}  # oldest first, lost when the API restarts
 reading = threading.Lock()  # held while a PDF is read
@@ -85,7 +87,7 @@ def stream_events(work: Callable[[Callable[[dict], None]], dict]) -> StreamingRe
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok"}
+    return {"status": "ok", "max_pages": embedder().max_pages}
 
 
 @app.post("/ask")
