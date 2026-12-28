@@ -61,6 +61,12 @@ def test_search_finds_the_right_page():
     assert search(doc, "lava eruption", k=1)[0].page == "3"
 
 
+def test_building_reports_progress():
+    seen = []
+    build_document("Three topics", THREE_PAGES, on_progress=lambda done, total: seen.append((done, total)))
+    assert seen == [(1, 3), (2, 3), (3, 3)]
+
+
 def test_search_asks_for_more_than_there_is():
     assert len(search(build_document("Three topics", THREE_PAGES), "cats", k=10)) == 3
 
@@ -88,7 +94,7 @@ def test_pdf_that_only_restricts_printing_is_read():
         (b"this is not a pdf", "could not be read"),
         (make_pdf([SENTENCE], password="secret"), "password"),
         (make_pdf([SENTENCE], password="secret", method=EncryptionMethod.AES_256), "password"),
-        (make_pdf([SENTENCE] * 301), "300 pages"),
+        (make_pdf([SENTENCE] * 21), "20 pages"),
         (b"%PDF-1.4" + b"0" * (10 * 1024 * 1024), "10 MB"),
         (make_pdf(["", ""]), "looks scanned"),
     ],
@@ -97,3 +103,9 @@ def test_pdf_that_only_restricts_printing_is_read():
 def test_bad_uploads(data, message):
     with pytest.raises(PdfError, match=message):
         check_upload(data)
+
+
+def test_upload_with_too_much_text(monkeypatch):
+    monkeypatch.setattr("docrecall.ingest.MAX_UPLOAD_CHARACTERS", 60)
+    with pytest.raises(PdfError, match="too much text"):
+        check_upload(make_pdf([SENTENCE, SENTENCE]))

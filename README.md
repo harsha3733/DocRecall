@@ -26,7 +26,8 @@ It searches the PDF first. If the PDF has no answer, it says so, searches the we
 | `docrecall/tools.py` | The calculator and web lookup | Done |
 | `docrecall/agent.py` | The LangGraph agent | Done |
 | `docrecall/ask.py` | Ask questions in the terminal | Done |
-| `docrecall/api.py` | The web API (FastAPI) | Part 4 |
+| `docrecall/api.py` | The web API (FastAPI) | Done |
+| `render.yaml`, `.python-version` | How Render builds and runs the API | Written, first deploy next |
 | `frontend/` | The web page (React) | Part 5 |
 | `tests/` | Automated tests, one file per module | Every part |
 | `docs/design.md` | What we are building and why | Done |
@@ -39,6 +40,10 @@ It searches the PDF first. If the PDF has no answer, it says so, searches the we
 2. Copy `.env.example` to `.env` and put in your free [Groq](https://console.groq.com) and
    [Tavily](https://app.tavily.com) keys.
 3. Run `uv run --env-file .env python -m docrecall.ask`.
+
+## Run the API
+
+`uv run --env-file .env uvicorn docrecall.api:app --reload`, then open http://localhost:8000/docs to see and try every request.
 
 ## How changes are made
 

@@ -74,7 +74,7 @@ question + recent chat -> [decide] -- can answer --> answer + tool used + source
 - Embeddings: a small English Hugging Face model (`BAAI/bge-small-en-v1.5`) through `fastembed`, no PyTorch.
 - The book's chunks and index are built once on the owner's machine and committed, with the book's credit and licence
   beside them. The PDF itself is not committed; the README links to it. Our code is MIT.
-- Uploads: at most 10 MB and 300 pages (to be lowered after testing on Render, whose processor is slow), kept in memory for that visitor only. A PDF with almost no text is refused
+- Uploads: at most 10 MB, 20 pages and 80,000 characters (to be confirmed on Render, whose processor is slow), kept in memory only. A PDF with almost no text is refused
   with "this looks scanned".
 
 ### Agent

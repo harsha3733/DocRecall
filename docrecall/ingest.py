@@ -2,6 +2,7 @@
 
 import io
 import json
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from functools import cache
 from pathlib import Path
@@ -15,7 +16,8 @@ CHUNK_SIZE = 500
 CHUNK_OVERLAP = 75
 PASSAGES_PER_SEARCH = 8
 MAX_UPLOAD_MB = 10
-MAX_UPLOAD_PAGES = 300
+MAX_UPLOAD_PAGES = 20
+MAX_UPLOAD_CHARACTERS = 80_000  # a few pages can hold a whole book's text
 MIN_CHARACTERS_PER_PAGE = 50
 EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 # This model was trained to find passages for questions that start with these words. fastembed does not add them.
@@ -71,6 +73,8 @@ def check_upload(data: bytes) -> list[tuple[str, str]]:
     characters = sum(len(text.strip()) for _, text in pages)
     if characters < MIN_CHARACTERS_PER_PAGE * max(len(pages), 1):
         raise PdfError("This PDF looks scanned: it has almost no text to search.")
+    if characters > MAX_UPLOAD_CHARACTERS:
+        raise PdfError("This PDF has too much text for this free demo.")
     return pages
 
 
@@ -93,9 +97,16 @@ def embedding_model() -> TextEmbedding:
     return TextEmbedding(EMBEDDING_MODEL)
 
 
-def build_document(title: str, pages: list[tuple[str, str]]) -> Document:
+def build_document(
+    title: str, pages: list[tuple[str, str]], on_progress: Callable[[int, int], None] = lambda done, total: None
+) -> Document:
     chunks = chunk_pages(pages)
-    vectors = np.array(list(embedding_model().embed([c.text for c in chunks])), dtype="float32")
+    vectors = []
+    # One at a time was as fast as batches and used 35 MB less memory
+    for vector in embedding_model().embed([c.text for c in chunks], batch_size=1):
+        vectors.append(vector)
+        on_progress(len(vectors), len(chunks))
+    vectors = np.array(vectors, dtype="float32")
     # The vectors have length 1, so the inner product is the cosine similarity
     index = faiss.IndexFlatIP(vectors.shape[1])
     index.add(vectors)

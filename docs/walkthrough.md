@@ -26,7 +26,7 @@ A model cannot read a 500-page book for every question, so we find the few passa
 "Lava eruption" finds a page about a volcano and molten rock, though neither word is on it. That is the difference
 from an ordinary word search.
 
-`check_upload` protects the page from bad files: over 10 MB, over 300 pages, locked, damaged or scanned. Each gives a
+`check_upload` protects the page from bad files: over 10 MB, over 20 pages, too much text, locked, damaged or scanned. Each gives a
 plain message. `save_document` and `load_document` store a finished index, so the book is prepared only once.
 
 ### Why these choices
@@ -158,3 +158,49 @@ cannot answer, 1 sum and 2 web questions.
 - **Found and fixed:** the model wrote a lookalike hyphen in commands, so a copied command would have failed.
 
 Ten questions is a trial, not the final score. Part 6 runs all 30.
+
+## Part 4: the web API
+
+Code: `docrecall/api.py`. Tests: `tests/test_api.py`. Hosting: `render.yaml`.
+
+The page runs in the visitor's browser and cannot hold our API keys. So the page sends requests to our API, and only
+the API talks to Groq and Tavily. FastAPI turns ordinary Python functions into addresses the page can call.
+
+| Address | Function | What it does |
+|---|---|---|
+| `GET /health` | `health` | Says the API is awake |
+| `POST /documents` | `upload_document` | Reads a PDF and gives back an id for it |
+| `POST /ask` | `ask_question` | Runs the agent from part 3 and gives back the answer, tools and sources |
+
+**Why the reply comes in pieces.** An answer can wait up to a minute for Groq's limit, and reading a PDF is slow on a
+small server. With a single reply the page would look frozen. Instead, `stream_events` runs the work in a background
+thread, which puts events in a queue, and sends each one at once as a line of JSON:
+
+```
+{"type": "waiting", "seconds": 12}
+{"type": "answer", "text": "...", "tools": ["search_pdf"], "sources": [...]}
+```
+
+### Why these choices
+
+- **The page keeps the chat and sends it with every question.** The API stores no chats, so the free server can fall
+  asleep and wake up without losing the conversation about the book. This is called a stateless API.
+- **Uploads stay in memory, the newest 10.** No database and nothing on disk. The cost: a restart forgets them, and the
+  visitor is asked to upload again.
+- **One upload is read at a time**, because the server has a tenth of a processor.
+- **The model loads once, at the start.** Two visitors loading it at the same moment would need twice the memory.
+- **Passages are embedded one at a time.** Measured on 100 passages: 6.0 seconds and 264 MB, against 7.2 seconds and
+  299 MB in the library's usual batches.
+- **Errors are plain messages.** The real cause goes to the server's log, never to the visitor.
+
+### Measured on the laptop
+
+A 20-page upload took 6 seconds, and the API peaked at 310 MB after that upload and two real questions. Render allows
+512 MB. On a tenth of a processor the same upload should take about 1 to 2 minutes; that is an estimate until deployed.
+
+### What could be better
+
+- **The 10-question limit is a courtesy, not protection.** The page sends the chat, so a program could send an empty
+  one each time. Groq's own daily limit is what stops overuse. A real product would have logins or limits per address.
+- **"Only our page" is a browser rule** (called CORS). A program that is not a browser ignores it.
+- **Uploads would be lost with several servers**, since each has its own memory. A larger product would use a database.

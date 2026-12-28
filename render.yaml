@@ -1,0 +1,22 @@
+# Tells Render how to build and run the API.
+services:
+  - type: web
+    name: docrecall-api
+    runtime: python
+    plan: free
+    region: singapore
+    # The second command downloads the embedding model now, so waking up does not have to
+    buildCommand: uv sync --locked --no-dev && uv run --no-sync python -c "from docrecall.ingest import embedding_model; embedding_model()"
+    startCommand: uv run --no-sync uvicorn docrecall.api:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: FASTEMBED_CACHE_PATH
+        value: model_cache
+      # Typed into Render's page, never written here
+      - key: GROQ_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: PAGE_URL
+        sync: false
