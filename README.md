@@ -19,7 +19,7 @@ It searches the PDF first. If the PDF has no answer, it says so, searches the we
 
 | Place | What it holds | Status |
 |---|---|---|
-| `docrecall/ingest.py` | Turns a PDF into searchable passages | Part 1 |
+| `docrecall/ingest.py` | Turns a PDF into searchable passages | Done |
 | `book/` | The prepared index of the built-in book, *Pro Git* | Part 2 |
 | `evaluation/` | 30 test questions and the scoring script | Parts 2 and 6 |
 | `docrecall/tools.py` | The calculator and web lookup | Part 4 |

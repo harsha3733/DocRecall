@@ -3,10 +3,22 @@ name = "docrecall"
 version = "0.1.0"
 description = "An AI agent that reads your PDF, remembers it and answers from it, with sources"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "faiss-cpu>=1.16.1",
+    "fastembed>=0.10.0",
+    "numpy>=2.5.5",
+    "pypdf[crypto]>=7.4.2",
+]
 
 [dependency-groups]
-dev = ["pytest"]
+dev = [
+    "fpdf2>=2.9.0",
+    "pytest",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+
+[tool.uv]
+# Hard links fail when the project sits in a cloud-synced folder such as OneDrive
+link-mode = "copy"
