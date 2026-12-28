@@ -147,6 +147,10 @@ def test_old_citations_are_not_sent_again():
     assert model.sent[0][2]["content"] == "Use stash."
 
 
+def test_lookalike_hyphens_become_real_ones():
+    assert run(FakeModel(say("`git commit \u2011\u2011amend`"))).text == "`git commit --amend`"
+
+
 def test_empty_reply_is_an_error():
     with pytest.raises(RuntimeError):
         run(FakeModel(say("")))

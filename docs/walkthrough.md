@@ -135,3 +135,26 @@ it is measured with the test questions.
 
 **How it is tested without spending the limit:** `ask` takes the model as an argument. Tests pass a fake one with
 scripted replies.
+
+**Is the web lookup web scraping?** No. Scraping means our own code opens pages and picks text out of their HTML, which
+breaks when a page changes and may be against a site's rules. We call Tavily, a search service made for agents: we send
+a query, and it returns the title, link and useful text of matching pages as data (`web_lookup`).
+
+### First trial with the real model
+
+10 questions on 28 Dec 2026 with `openai/gpt-oss-120b`: 4 the plain search had missed, 1 it had found, 2 the book
+cannot answer, 1 sum and 2 web questions.
+
+- **Right tool: 10 of 10.** Both questions the book cannot answer went to the PDF first, then the web, with links.
+- **The 4 questions plain search missed were all answered, from the right pages.** The agent turned "mark a release"
+  into "tag release version message", and searched again when the first try was not enough. This is why an agent can
+  beat a single search.
+- **Correct answer: 9 of 10.** Asked for the latest Git version, it said 2.56.1. Git 2.98.0 had come out a week
+  earlier, and the web pages it was given were out of date. Showing the source lets a reader check, but it does not
+  make the source right.
+- **One missing citation:** a detail about `.git/info/exclude` came from page 376, which it read but did not cite.
+- **Cost:** 2.5 model calls and about 3,200 tokens a question on average. 100 calls a day means about 40 questions a day.
+- **Speed:** 4 to 30 seconds. Most of the slow ones were waiting for the limit of 8,000 tokens a minute.
+- **Found and fixed:** the model wrote a lookalike hyphen in commands, so a copied command would have failed.
+
+Ten questions is a trial, not the final score. Part 6 runs all 30.
