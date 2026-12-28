@@ -80,7 +80,58 @@ see before a question. Word search gained one question at most, which is within 
 questions are the fairer check, but 10 is a small number.
 
 **Still missed:** ignoring files, marking a release, submodules in one command, and where hooks go. In each, the
-question uses different words from the book ("mark a release" against "tag"). In part 4 the agent writes its own search
+question uses different words from the book ("mark a release" against "tag"). In part 3 the agent writes its own search
 words, which may help.
 
 **Automatic tests.** `.github/workflows/tests.yml` runs all tests on GitHub for every pull request.
+
+## Part 3: the agent
+
+Code: `docrecall/agent.py`, `docrecall/tools.py`, `docrecall/ask.py`. Tests: `tests/test_agent.py`,
+`tests/test_tools.py`.
+
+**What makes it an agent?** Plain RAG always searches, then answers. Here the model decides what to do next, sees the
+result, and decides again.
+
+```
+question -> [decide] -- can answer --> answer
+              ^   |
+              |   v needs a tool
+            [run_tool]   search_pdf | web_lookup | calculator
+```
+
+**The LangGraph words**
+
+- **State:** the notes passed from step to step. Ours holds the messages, the sources found, the tools used and how
+  many tool calls were made (`State`).
+- **Node:** a step, which is a plain function. We have two: `decide` asks the model, `run_tool` runs a tool.
+- **Edge:** what comes next. After `run_tool` we always go back to `decide`. After `decide`, `next_step` looks at the
+  reply: a tool request goes to `run_tool`, an answer ends the loop.
+
+**One question, step by step:** "How do I run tests with GitHub Actions?"
+
+1. `decide`: the model asks for `search_pdf`. It cannot run anything itself, it only writes down what it wants.
+2. `run_tool`: our code searches the book and gives back 8 numbered passages.
+3. `decide`: none of them answers it, so the model asks for `web_lookup`.
+4. `run_tool`: Tavily returns 3 pages, numbered on from 9.
+5. `decide`: the model answers and cites [9].
+6. `finish`: our code adds "Not in this PDF. From the web:" and attaches the sources.
+
+**What code guarantees, whatever the model writes**
+
+| Risk | What the code does |
+|---|---|
+| It loops for ever | After 3 tool calls it gets no more tools and must answer |
+| It invents a source number | Numbers we never gave are removed (`clean_citations`) |
+| It invents a link | Links come from the search result, never from the model |
+| It forgets to cite a web page | Every web result it was given is listed |
+| It asks for a tool that does not exist | It is told so and tries again |
+| A sum contains code | `calculate` accepts only numbers and arithmetic, and never runs text |
+| The web search is down | It is told, and says so |
+| Groq's limit is reached | Waits up to a minute, then stops with a clear message |
+
+What code cannot guarantee: that the model searches the PDF first and answers only from it. That is an instruction, so
+it is measured with the test questions.
+
+**How it is tested without spending the limit:** `ask` takes the model as an argument. Tests pass a fake one with
+scripted replies.

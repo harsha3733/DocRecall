@@ -41,7 +41,7 @@ an answer cites a passage that was not retrieved, or the owner cannot explain a 
 - Groq limits for `openai/gpt-oss-120b`: 10 requests a minute, 100 a day, 8,000 tokens a minute, 200,000 a day,
   shared by the whole account. It supports tool calls, one at a time.
 - Tavily: 1,000 free credits a month, no card.
-- Streamlit Community Cloud: 690 MB memory guaranteed, 2.7 GB at most; sleeps after 12 hours without visitors.
+- Render free plan: 512 MB memory, 0.1 CPU, 750 hours a month; sleeps after 15 idle minutes, about a minute to wake.
 - `langchain-community`, which held the FAISS connector, is discontinued, so FAISS is called directly.
 - Pro Git release 2.1.450: 501 pages, about 882,000 characters, text extracted by `pypdf` in 2.4 seconds,
   1 near-empty page, printed page numbers available through `page_labels`.
@@ -65,7 +65,8 @@ question + recent chat -> [decide] -- can answer --> answer + tool used + source
 | `ingest.py` | PDF to chunks to index; save and load the book's index | pypdf, fastembed, FAISS |
 | `tools.py` | The three tools as plain functions | FAISS, Tavily |
 | `agent.py` | The LangGraph graph: `decide` and `run_tool` | LangGraph, Groq SDK |
-| `app.py` | The page | Streamlit |
+| `docrecall/api.py` | The web API: ask a question, upload a PDF | FastAPI |
+| `frontend/` | The page, hosted separately so it opens while the API wakes up | React |
 | `evaluate.py` and `questions.json` | The scores | none extra |
 
 ### Ingest
@@ -73,7 +74,7 @@ question + recent chat -> [decide] -- can answer --> answer + tool used + source
 - Embeddings: a small English Hugging Face model (`BAAI/bge-small-en-v1.5`) through `fastembed`, no PyTorch.
 - The book's chunks and index are built once on the owner's machine and committed, with the book's credit and licence
   beside them. The PDF itself is not committed; the README links to it. Our code is MIT.
-- Uploads: at most 10 MB and 300 pages, kept in memory for that visitor only. A PDF with almost no text is refused
+- Uploads: at most 10 MB and 300 pages (to be lowered after testing on Render, whose processor is slow), kept in memory for that visitor only. A PDF with almost no text is refused
   with "this looks scanned".
 
 ### Agent
@@ -122,7 +123,7 @@ question + recent chat -> [decide] -- can answer --> answer + tool used + source
   load may take a moment.
 
 ### Keys
-`GROQ_API_KEY` and `TAVILY_API_KEY` live in Streamlit's secrets file, ignored by git from the first commit.
+`GROQ_API_KEY` and `TAVILY_API_KEY` live in `.env` on our machine, ignored by git, and in Render's settings when online. Only the API sees them, never the page.
 
 ## Scores
 
