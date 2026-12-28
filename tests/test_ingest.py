@@ -41,15 +41,15 @@ def test_reads_text_and_page_labels():
 
 def test_chunks_keep_their_page():
     chunks = chunk_pages([("i", "a" * 2200), ("1", "b" * 10)])
-    assert [c.page for c in chunks] == ["i", "i", "i", "1"]
-    assert all(len(c.text) <= 1000 for c in chunks)
+    assert [c.page for c in chunks] == ["i"] * 5 + ["1"]
+    assert all(len(c.text) <= 500 for c in chunks)
     assert not any("a" in c.text and "b" in c.text for c in chunks)
 
 
 def test_chunks_overlap():
     text = "".join(chr(97 + i % 26) + str(i) for i in range(500))
     first, second = chunk_pages([("1", text)])[:2]
-    assert second.text.startswith(first.text[-150:])
+    assert second.text.startswith(first.text[-75:])
 
 
 def test_empty_pages_make_no_chunks():

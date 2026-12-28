@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - No LangChain code, no PyTorch. Model name is one setting: `MODEL = "openai/gpt-oss-120b"`.
-- Chunks 1,000 characters, overlap 150, never across pages. Search returns 4 passages, web lookup 3 results.
+- Chunks 500 characters, overlap 75, never across pages. Search returns 8 passages, web lookup 3 results.
 - At most 3 tool calls a question; last 4 exchanges as history; 10 questions a session.
 - Uploads: at most 10 MB and 300 pages, in memory only.
 - Keys `GROQ_API_KEY`, `TAVILY_API_KEY` only in `.streamlit/secrets.toml`, ignored by git from the first commit.
@@ -46,8 +46,8 @@
 
 - [ ] **Step 1:** `git init`, set the no-reply identity, write `.gitignore` (`.streamlit/secrets.toml`, `.venv`, `*.pdf`, `__pycache__`).
 - [ ] **Step 2: Write failing tests.** Small PDFs are made in the test with `fpdf2` (dev dependency).
-  - `test_chunks_keep_their_page`: pages `[("i", "a"*2200), ("1", "b"*10)]` give 3 chunks on `"i"`, 1 on `"1"`, each at most 1,000 characters, none mixing `a` and `b`
-  - `test_chunks_overlap`: the second chunk starts with the last 150 characters of the first
+  - `test_chunks_keep_their_page`: pages `[("i", "a"*2200), ("1", "b"*10)]` give 5 chunks on `"i"`, 1 on `"1"`, each at most 500 characters, none mixing `a` and `b`
+  - `test_chunks_overlap`: the second chunk starts with the last 75 characters of the first
   - `test_search_finds_the_right_page`: of three pages about cats, invoices and volcanoes, `search(doc, "lava eruption", k=1)[0].page == "3"`
   - `test_save_and_load_give_same_results`
   - `test_bad_uploads`, parametrized, each raises `PdfError`: random bytes; password-protected; 301 pages; over 10 MB; no text (message contains `looks scanned`)

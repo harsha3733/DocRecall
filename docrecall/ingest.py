@@ -11,12 +11,15 @@ import numpy as np
 from fastembed import TextEmbedding
 from pypdf import PdfReader
 
-CHUNK_SIZE = 1000
-CHUNK_OVERLAP = 150
+CHUNK_SIZE = 500
+CHUNK_OVERLAP = 75
+PASSAGES_PER_SEARCH = 8
 MAX_UPLOAD_MB = 10
 MAX_UPLOAD_PAGES = 300
 MIN_CHARACTERS_PER_PAGE = 50
 EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
+# This model was trained to find passages for questions that start with these words. fastembed does not add them.
+QUESTION_PREFIX = "Represent this sentence for searching relevant passages: "
 
 
 class PdfError(ValueError):
@@ -99,9 +102,9 @@ def build_document(title: str, pages: list[tuple[str, str]]) -> Document:
     return Document(title, chunks, index)
 
 
-def search(doc: Document, query: str, k: int = 4) -> list[Chunk]:
+def search(doc: Document, query: str, k: int = PASSAGES_PER_SEARCH) -> list[Chunk]:
     """Returns the k chunks closest in meaning to the query, best first."""
-    vector = np.array(list(embedding_model().query_embed(query)), dtype="float32")
+    vector = np.array(list(embedding_model().embed([QUESTION_PREFIX + query])), dtype="float32")
     _, rows = doc.index.search(vector, min(k, len(doc.chunks)))
     return [doc.chunks[row] for row in rows[0]]
 
