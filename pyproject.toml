@@ -1,0 +1,12 @@
+[project]
+name = "docrecall"
+version = "0.1.0"
+description = "An AI agent that reads your PDF, remembers it and answers from it, with sources"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

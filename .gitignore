@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.superpowers/
+*.pdf
+# API keys live here and must never be committed
+.streamlit/secrets.toml

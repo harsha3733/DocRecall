@@ -1,0 +1,40 @@
+# DocRecall
+
+An AI agent that reads your PDF, remembers it and answers from it, with sources. Built with LangGraph.
+
+**Status: being built.** The table shows what is done.
+
+## How it will work
+
+```
+question + recent chat -> [decide] -- can answer --> answer + tool used + sources
+                            ^    |
+                            |    v needs a tool
+                          [run one tool]  search_pdf | calculator | web_lookup
+```
+
+It searches the PDF first. If the PDF has no answer, it says so, searches the web and lists those sources.
+
+## What is where
+
+| Place | What it holds | Status |
+|---|---|---|
+| `docrecall/ingest.py` | Turns a PDF into searchable passages | Part 1 |
+| `book/` | The prepared index of the built-in book, *Pro Git* | Part 2 |
+| `evaluation/` | 30 test questions and the scoring script | Parts 2 and 6 |
+| `docrecall/tools.py` | The calculator and web lookup | Part 4 |
+| `docrecall/agent.py` | The LangGraph agent | Part 4 |
+| `docrecall/view.py`, `app.py` | The web page | Part 5 |
+| `tests/` | Automated tests, one file per module | Every part |
+| `docs/design.md` | What we are building and why | Done |
+| `docs/plan.md` | The build steps | Done |
+| `docs/walkthrough.md` | Each finished part explained in plain words | Grows with every part |
+
+## How changes are made
+
+`main` holds finished releases. `develop` holds the work so far. Each part is built on its own branch and joins
+`develop` through a pull request.
+
+## Licence
+
+The code is MIT.
