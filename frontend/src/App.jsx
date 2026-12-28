@@ -4,12 +4,11 @@ import { askQuestion, uploadPdf, wakeUp } from "./api";
 import Backdrop from "./Backdrop";
 import examples from "./examples.json";
 import Steps from "./Steps";
+import { litPages } from "./text";
 
-const BOOK = { id: null, title: "Pro Git" };
+const BOOK = { id: null, title: "Pro Git", pages: 501 };
 const MAX_QUESTIONS = 10; // the same limit as docrecall/api.py
-
-const passagesOf = (exchanges) =>
-  exchanges.flatMap(({ answer }) => answer.sources.filter((source) => source.kind === "pdf").map((source) => source.text));
+const REPLAY_PAUSE = 700; // milliseconds between the steps of a saved run
 
 /** Wakes the free server as soon as the page opens. True while that takes long enough to mention. */
 function useWakingUp() {
@@ -22,43 +21,143 @@ function useWakingUp() {
   return waking;
 }
 
+/** Calls onFile with a file dropped anywhere on the page. */
+function useDroppedFile(onFile) {
+  useEffect(() => {
+    const allow = (event) => event.preventDefault(); // or the browser would open the file itself
+    const drop = (event) => {
+      event.preventDefault();
+      onFile(event.dataTransfer.files[0]);
+    };
+    window.addEventListener("dragover", allow);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", allow);
+      window.removeEventListener("drop", drop);
+    };
+  });
+}
+
+/** Shows the steps of a saved run again, at a pace a person can follow. */
+async function replay({ steps, answer }, onEvent) {
+  for (const step of steps) {
+    await new Promise((next) => setTimeout(next, REPLAY_PAUSE));
+    onEvent(step);
+  }
+  await new Promise((next) => setTimeout(next, REPLAY_PAUSE));
+  return answer;
+}
+
+function UploadButton({ className, label = "Upload a PDF", children = label, onFile, disabled }) {
+  function choose(event) {
+    onFile(event.target.files[0]);
+    event.target.value = ""; // so the same file can be chosen again
+  }
+  return (
+    <label className={className}>
+      {children}
+      <input type="file" accept="application/pdf,.pdf" aria-label={label} onChange={choose} disabled={disabled} />
+    </label>
+  );
+}
+
+function Reading({ reading }) {
+  const percent = reading.total ? Math.round((100 * reading.done) / reading.total) : 0;
+  return (
+    <section className="middle">
+      <div className="huge count" role="progressbar" aria-label={`Reading ${reading.name}`} aria-valuenow={percent}>
+        {percent}%
+      </div>
+      <p>{reading.type === "waking" ? "Waking up the free server first, about 30 seconds" : `Reading ${reading.name}`}</p>
+    </section>
+  );
+}
+
+function Home({ onFile }) {
+  return (
+    <section className="middle">
+      <h1 className="huge">
+        Ask your PDF <br />
+        anything
+      </h1>
+      <p>Get the answer, and the page it came from. If it isn't in there, DocRecall looks on the web and tells you so.</p>
+      <UploadButton className="button main" onFile={onFile} />
+      <p className="small">Or drop it anywhere. Up to 20 pages, 10 MB. An outside AI service reads it, so please don't use private files.</p>
+    </section>
+  );
+}
+
+function DemoStart({ onPick }) {
+  return (
+    <section className="middle">
+      <h1 className="huge long">It has read this book</h1>
+      <p>
+        <a href="https://git-scm.com/book">Pro Git</a>, {BOOK.pages} pages about Git. Ask it something, or try one of these.
+      </p>
+      <ul className="samples">
+        {examples.map((example) => (
+          <li key={example.question}>
+            <button type="button" onClick={() => onPick(example)}>
+              {example.question}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="small">
+        By Scott Chacon and Ben Straub, <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a>
+      </p>
+    </section>
+  );
+}
+
+function PdfReady({ title }) {
+  return (
+    <section className="middle">
+      <h1 className="huge">
+        Read it. <br />
+        Ask away
+      </h1>
+      <p>DocRecall now knows {title}.</p>
+    </section>
+  );
+}
+
 export default function App() {
-  const [doc, setDoc] = useState(BOOK);
+  const [doc, setDoc] = useState(null); // null on the home screen
   const [exchanges, setExchanges] = useState([]); // { question, answer, saved }
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(null); // the question being answered
   const [steps, setSteps] = useState([]); // what the agent has reported so far
-  const [reading, setReading] = useState(null); // the newest event about the PDF being uploaded
+  const [reading, setReading] = useState(null); // the PDF being uploaded: its name and the newest event about it
+  const [pointedPage, setPointedPage] = useState(null); // the page of the source being looked at
   const [error, setError] = useState("");
   const waking = useWakingUp();
   const newest = useRef(null);
 
   const busy = asking !== null || reading !== null;
   const finished = exchanges.length >= MAX_QUESTIONS;
-  const passages = passagesOf(exchanges.slice(-1));
+  const chatting = exchanges.length > 0 || asking !== null;
 
   useEffect(() => {
-    if (exchanges.length || asking) newest.current?.scrollIntoView?.({ block: "start" });
-  }, [exchanges.length, asking]);
+    if (chatting) newest.current?.scrollIntoView?.({ block: "start" });
+  }, [exchanges.length, asking, chatting]);
 
-  function startChat(newDoc) {
+  function open(newDoc) {
     setDoc(newDoc);
     setExchanges([]);
+    setPointedPage(null);
     setError("");
   }
 
-  async function submit(event) {
-    event.preventDefault();
-    const text = question.trim();
-    if (!text || busy || finished) return;
+  /** Shows the steps while getAnswer works, then adds its answer to the chat. */
+  async function answerQuestion(text, getAnswer, saved = false) {
     setAsking(text);
     setSteps([]);
     setQuestion("");
     setError("");
     try {
-      const history = exchanges.map(({ question, answer }) => ({ question, answer: answer.text }));
-      const answer = await askQuestion(text, history, doc.id, (event) => setSteps((earlier) => [...earlier, event]));
-      setExchanges([...exchanges, { question: text, answer }]);
+      const answer = await getAnswer((event) => setSteps((earlier) => [...earlier, event]));
+      setExchanges([...exchanges, { question: text, answer, saved }]);
     } catch (problem) {
       setError(problem.message);
       setQuestion(text);
@@ -66,126 +165,109 @@ export default function App() {
     setAsking(null);
   }
 
-  async function upload(event) {
-    const file = event.target.files[0];
-    event.target.value = ""; // so the same file can be chosen again
-    if (!file) return;
-    setReading({});
+  function submit(event) {
+    event.preventDefault();
+    const text = question.trim();
+    if (!text || busy || finished) return;
+    const history = exchanges.map(({ question, answer }) => ({ question, answer: answer.text }));
+    answerQuestion(text, (onEvent) => askQuestion(text, history, doc.id, onEvent));
+  }
+
+  async function upload(file) {
+    if (!file || busy) return;
+    const { name } = file;
+    setReading({ name });
     setError("");
     try {
-      const { document_id } = await uploadPdf(file, setReading);
-      startChat({ id: document_id, title: file.name });
+      const { document_id, pages } = await uploadPdf(file, (event) => setReading({ name, ...event }));
+      open({ id: document_id, title: name, pages });
     } catch (problem) {
       setError(problem.message);
     }
     setReading(null);
   }
+  useDroppedFile(upload);
+
+  let mood = "calm";
+  if (busy) mood = "working";
+  else if (chatting) mood = "answered";
+  const lit = asking !== null ? litPages(steps) : pointedPage ? [pointedPage] : [];
 
   return (
     <>
-      <Backdrop passages={passages.length ? passages : passagesOf(examples)} />
+      <Backdrop mood={mood} lit={lit} pageCount={doc?.pages ?? BOOK.pages} />
+      <header>
+        <button type="button" className="logo" onClick={() => open(null)} disabled={busy}>
+          DocRecall
+        </button>
+        {doc === BOOK ? (
+          <UploadButton className="button" onFile={upload} disabled={busy} />
+        ) : (
+          <button type="button" className="button" onClick={() => open(BOOK)} disabled={busy}>
+            Try demo
+          </button>
+        )}
+      </header>
+
       <main>
-        <header>
-          <h1>DocRecall</h1>
-          <p className="using">
-            Using <strong>{doc.title}</strong>
-            {doc.id && (
-              <button type="button" className="quiet" onClick={() => startChat(BOOK)} disabled={busy}>
-                Back to {BOOK.title}
-              </button>
-            )}
-          </p>
-          <label className={busy ? "button lit-edge off" : "button lit-edge"}>
-            Upload your own PDF
-            <input type="file" accept="application/pdf,.pdf" onChange={upload} disabled={busy} />
-          </label>
-        </header>
-
-        <div className="chat">
-          {exchanges.length === 0 && !asking && (
-            <section className="start">
-              <h2>{doc.id ? "Your PDF is ready. Ask it something." : "Ask the book. See the page it came from."}</h2>
-              {doc.id ? (
-                <p>Every answer shows the passages it used. If your PDF doesn't have the answer, DocRecall searches the web and says so.</p>
-              ) : (
-                <>
-                  <p>
-                    DocRecall has read <cite>Pro Git</cite>, all 501 pages. If the book doesn't have the answer, it searches the web and
-                    says so.
-                  </p>
-                  <ul className="examples">
-                    {examples.map((example) => (
-                      <li key={example.question}>
-                        <button type="button" className="lit-edge" disabled={busy} onClick={() => setExchanges([{ ...example, saved: true }])}>
-                          {example.question}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </section>
-          )}
-
-          {exchanges.map((exchange, i) => (
-            <article key={i} ref={i === exchanges.length - 1 && !asking ? newest : null}>
-              <h2 className="question">{exchange.question}</h2>
-              <Answer answer={exchange.answer} saved={exchange.saved} />
-            </article>
-          ))}
-          {asking && (
-            <article ref={newest}>
-              <h2 className="question">{asking}</h2>
-              <Steps events={steps} title={doc.title} />
-            </article>
-          )}
-        </div>
-
-        <div className="ask">
-          <div className="status" role="status">
-            {waking && !busy && <p className="working">The free server is waking up. This takes about 30 seconds. The examples work already.</p>}
-            {reading && (
-              <p className="working">
-                {reading.type === "waking" && "Waking up the free server first, about 30 seconds"}
-                {reading.type === "reading" && `Learning your PDF: passage ${reading.done} of ${reading.total}`}
-                {!reading.type && "Opening your PDF"}
-                <progress value={reading.done ?? 0} max={reading.total ?? 1} />
-              </p>
+        {reading && <Reading reading={reading} />}
+        {!reading && !doc && <Home onFile={upload} />}
+        {!reading && doc === BOOK && !chatting && (
+          <DemoStart onPick={(example) => answerQuestion(example.question, (onEvent) => replay(example, onEvent), true)} />
+        )}
+        {!reading && doc?.id && !chatting && <PdfReady title={doc.title} />}
+        {!reading && chatting && (
+          <div className="chat">
+            {exchanges.map((exchange, i) => (
+              <article key={i} ref={i === exchanges.length - 1 && !asking ? newest : null}>
+                <h2 className="question">{exchange.question}</h2>
+                <Answer answer={exchange.answer} saved={exchange.saved} onPoint={setPointedPage} />
+              </article>
+            ))}
+            {asking && (
+              <article ref={newest}>
+                <h2 className="question">{asking}</h2>
+                <Steps events={steps} title={doc.title} />
+              </article>
             )}
           </div>
-          {error && <p className="error" role="alert">{error}</p>}
-          {finished && <p>That was question {MAX_QUESTIONS}, the limit for one chat.</p>}
-          <form onSubmit={submit} className="lit-edge">
+        )}
+      </main>
+
+      <div className="bottom">
+        {error && <p role="alert">{error}</p>}
+        {doc && waking && !busy && <p role="status">The free server is waking up. This takes about 30 seconds.</p>}
+        {finished && (
+          <p>
+            That was question {MAX_QUESTIONS}, the limit for one chat.{" "}
+            <button type="button" className="textlink" onClick={() => open(doc)}>
+              Start a new chat
+            </button>
+          </p>
+        )}
+        {doc && !reading && (
+          <form onSubmit={submit}>
+            <UploadButton className="round" label="Upload another PDF" onFile={upload} disabled={busy}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </UploadButton>
             <input
               aria-label="Your question"
-              placeholder={exchanges.length ? "Ask a follow-up" : `Ask about ${doc.title}`}
+              placeholder={exchanges.length ? "Ask a follow-up" : "Ask anything"}
               value={question}
               maxLength={500}
               disabled={finished}
               onChange={(event) => setQuestion(event.target.value)}
             />
-            <button type="submit" disabled={busy || finished || !question.trim()}>
-              Ask
+            <button type="submit" className="round send" aria-label="Ask" disabled={busy || finished || !question.trim()}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 19V5M6 11l6-6 6 6" />
+              </svg>
             </button>
           </form>
-        </div>
-
-        <footer>
-          <div className="small notes">
-            <span>Your text goes to Groq, and web searches go to Tavily. Don't upload private files. Up to 20 pages, 10 MB.</span>
-            {exchanges.length > 0 && (
-              <button type="button" className="quiet" onClick={() => startChat(doc)} disabled={busy}>
-                Start a new chat
-              </button>
-            )}
-          </div>
-          <p className="small">
-            <a href="https://git-scm.com/book">Pro Git</a> is by Scott Chacon and Ben Straub,{" "}
-            <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a>.{" "}
-            <a href="https://github.com/harsha3733/DocRecall">See the code</a>
-          </p>
-        </footer>
-      </main>
+        )}
+      </div>
     </>
   );
 }

@@ -1,25 +1,27 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { startPages } from "./pages";
 
-const LENGTH = 9000; // enough characters to fill a large screen
+/** The book pages drifting behind everything. What they do depends on the mood: calm, working or answered. */
+export default function Backdrop({ mood, lit, pageCount }) {
+  const canvas = useRef(null);
+  const pages = useRef(null);
 
-/** The passages behind the page. They are nearly invisible until the cursor lights them. */
-export default function Backdrop({ passages }) {
   useEffect(() => {
-    // styles.css reads --x and --y for the light on the text and on every border
+    pages.current = startPages(canvas.current);
+    // styles.css reads --x and --y for the light on the big headlines
     const follow = (event) => {
       document.documentElement.style.setProperty("--x", `${event.clientX}px`);
       document.documentElement.style.setProperty("--y", `${event.clientY}px`);
+      pages.current.point(event.clientX, event.clientY);
     };
     window.addEventListener("pointermove", follow);
-    return () => window.removeEventListener("pointermove", follow);
+    return () => {
+      window.removeEventListener("pointermove", follow);
+      pages.current.stop();
+    };
   }, []);
 
-  const page = passages.join(" ").replace(/\s+/g, " ") + " ";
-  const text = page.repeat(Math.ceil(LENGTH / page.length)).slice(0, LENGTH);
-  return (
-    <div className="backdrop" aria-hidden="true">
-      <p>{text}</p>
-      <p className="lit">{text}</p>
-    </div>
-  );
+  useEffect(() => pages.current.show({ mood, lit, pageCount }));
+
+  return <canvas className="backdrop" ref={canvas} aria-hidden="true" />;
 }

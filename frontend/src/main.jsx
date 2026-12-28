@@ -1,4 +1,4 @@
-import "@fontsource-variable/literata";
+import "@fontsource-variable/onest";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./styles.css";

@@ -222,22 +222,30 @@ changes, React redraws the parts that depend on it.
 
 | File | What it does |
 |---|---|
-| `App.jsx` | The whole page. Holds the chat, the chosen PDF and what is going on now |
+| `App.jsx` | The whole page. Holds the chat, the chosen PDF and what is going on now, and picks the screen to show |
 | `Steps.jsx` | Shows what the agent is doing while the visitor waits |
-| `Answer.jsx` | One answer: the text, its citations and its sources |
-| `Backdrop.jsx` | The book's passages behind the page, lit by the cursor |
+| `Answer.jsx` | One answer: the main point, the details, and a card with the source behind each number |
+| `Backdrop.jsx` | Connects the drifting pages to React and to the cursor |
+| `pages.js` | Draws the drifting pages |
 | `api.js` | Sends requests to our API and reads the events that come back |
-| `text.js` | Turns [1] into a link, and finds the sentence to highlight |
-| `examples.json` | Three real answers saved by `evaluation/save_examples.py`, so a first visit is instant |
+| `text.js` | Small text helpers: citations, the main point, the sentence to highlight, the pages to light up |
+| `examples.json` | Four real runs saved by `evaluation/save_examples.py`, steps included |
+
+**The screens.** `App.jsx` shows one at a time. No PDF chosen: home. A PDF being uploaded: its progress. *Pro Git* chosen
+with "Try demo": the sample questions. An uploaded PDF: "Ask away". After the first question: the chat.
 
 **The live steps are real.** While the agent works, `ask` in `agent.py` reports each step through `on_event`: the tool
 and the words it searches for, then the pages or sites it found. The API passes them on, and `Steps.jsx` puts them in
 plain words: "Searching Pro Git for ...", "Reading pages 54 and 55", "Not enough there. Searching the web for ...".
-Nothing is timed or invented to look busy.
+A sample question replays the steps of a real saved run, 0.7 seconds apart, and its answer says "Saved run". It costs
+nothing and works while the server sleeps. Anything typed is always asked for real.
 
-**The cursor light.** `Backdrop.jsx` writes the cursor's position into two CSS variables, `--x` and `--y`. The passages
-are drawn twice, nearly black and in violet, and the violet copy shows only in a circle around that position. The
-borders use the same circle. The passages are the ones behind the newest answer.
+**The light shows where to look.** `pages.js` draws on a canvas, about 60 times a second. While the agent works, the
+pages it is reading light up and fly forward. When the answer arrives they fade, and the glow settles behind the answer.
+Pointing at a source number opens its card and lights its page. The three moods are at the top of the file.
+
+**The main point comes first.** The agent's instructions ask for one short sentence first, then the details. `splitAnswer`
+shows that sentence large. If the first paragraph is long, a list or code, it stays at normal size.
 
 **What keeps it safe.** Text from PDFs, the web and the model is never run as HTML. Links written by the model stay
 plain text; only links from Tavily's results work, and only `http` and `https` ones. Pictures are not loaded.
@@ -246,11 +254,12 @@ plain text; only links from Tavily's results work, and only `http` and `https` o
 
 - **Vite** builds the page into plain files. Render serves those for free and they never sleep, so the page opens at
   once and says "waking up" while the API starts.
-- **JavaScript, not TypeScript:** seven small files, and one less thing to explain. A larger page should use TypeScript.
+- **JavaScript, not TypeScript:** eight small files, and one less thing to explain. A larger page should use TypeScript.
 - **No state library or router:** there is one page.
 
 ### What could be better
 
 - The answer appears all at once. Sending it word by word would feel faster still.
-- The highlight picks the sentence sharing most words with the answer. It can miss when the answer uses other words.
+- The highlight picks the sentence sharing most uncommon words with the answer, for its length. It can miss when the answer
+  uses other words.
 - Reloading the page loses the chat.

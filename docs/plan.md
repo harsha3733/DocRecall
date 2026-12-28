@@ -134,7 +134,8 @@
 
 - [x] **Step 1:** Show the owner a sketch of the page and agree the look.
 - [x] **Step 2:** Failing tests, then the page: black with violet, lit by the cursor; the agent's steps shown live; "PDF passages" and "Web sources" with links under each answer; highlighted sentence; countdown while waiting; "waking up" while the API starts; saved examples labelled "saved answer"; a new PDF clears the chat; PDF and web text shown as plain text, never as HTML; only `http` and `https` links work.
-- [x] **Step 3:** Save the three examples from real runs, one of them a web answer.
+- [x] **Step 3:** Save the sample questions from real runs, one of them a web answer.
+- [x] **Step 3b:** Redesign after the owner's review: one idea per screen, "Try demo" at the top right, drifting pages that light up while the agent reads them, and the answer as the brightest thing on the screen.
 - [ ] **Step 4:** Use the page in a browser: a book question, a follow-up, one the book can't answer, an upload, a phone-width window. Deploy on Render.
 
 ### Task 6: Scores, README, release

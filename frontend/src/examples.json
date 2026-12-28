@@ -1,11 +1,29 @@
 [
   {
     "question": "How do I undo my last commit but keep the changes?",
+    "steps": [
+      {
+        "type": "tool",
+        "tool": "search_pdf",
+        "argument": "undo last commit keep changes"
+      },
+      {
+        "type": "found",
+        "tool": "search_pdf",
+        "places": [
+          "46",
+          "49",
+          "243",
+          "248",
+          "244",
+          "446",
+          "455"
+        ]
+      }
+    ],
     "answer": {
-      "text": "Use `git reset` to move the branch pointer back to the previous commit while leaving the file changes in your working tree.\n\n```bash\n# Undo the most recent commit but keep the changes unstaged\ngit reset HEAD^\n```\n\nIf you prefer the changes to stay staged (so you can amend the commit immediately), use a soft reset:\n\n```bash\ngit reset --soft HEAD^\n```\n\nBoth commands remove the last commit from history but preserve the modifications in your working directory [4][18].",
+      "text": "Use `git reset HEAD^` (or `git reset --soft HEAD~1`) to undo the most recent commit while leaving the changes in your working tree.  \n\nThis command removes the last commit from the history but keeps the modified files unstaged (or staged with `--soft`), so you can edit, stage, and recommit them as needed[4].",
       "tools": [
-        "search_pdf",
-        "search_pdf",
         "search_pdf"
       ],
       "sources": [
@@ -16,22 +34,34 @@
           "page": "248",
           "title": "",
           "url": ""
-        },
-        {
-          "number": 18,
-          "kind": "pdf",
-          "text": "Figure 145. Soft reset\nNo matter what form of reset with a commit you invoke, this is the first thing it will always try to\ndo. With reset --soft, it will simply stop there.\nNow take a second to look at that diagram and realize what happened: it essentially undid the last\ngit commit command. When you run git commit, Git creates a new commit and moves the branch\nthat HEAD points to up to it. When you reset back to HEAD~ (the parent of HEAD), you are moving\nthe branch back to where it was, without",
-          "page": "261",
-          "title": "",
-          "url": ""
         }
       ]
     }
   },
   {
     "question": "When should I not use rebase?",
+    "steps": [
+      {
+        "type": "tool",
+        "tool": "search_pdf",
+        "argument": "when not to use rebase"
+      },
+      {
+        "type": "found",
+        "tool": "search_pdf",
+        "places": [
+          "160",
+          "100",
+          "104",
+          "289",
+          "103",
+          "249",
+          "53"
+        ]
+      }
+    ],
     "answer": {
-      "text": "Do not rebase commits that are already public or that other people may have based work on. Re-basing such commits rewrites history that others rely on, which can cause confusion and frustration for teammates[2]. If a commit has been pushed to a shared repository and others might have built on it, you should avoid rebasing it[5].",
+      "text": "Don’t rebase commits that are already public or that other people may have based work on.  \n\n- The book warns: “Do not rebase commits that exist outside your repository and that people may have based work on” [2].  \n- It adds that you’re safe only when “you only ever rebase commits that have never left your own computer… If you rebase commits that have already been pushed publicly, and people may have based work on those commits, then you may be in for some frustrating trouble” [5].",
       "tools": [
         "search_pdf"
       ],
@@ -57,8 +87,42 @@
   },
   {
     "question": "How do I run my tests with GitHub Actions?",
+    "steps": [
+      {
+        "type": "tool",
+        "tool": "search_pdf",
+        "argument": "GitHub Actions test run"
+      },
+      {
+        "type": "found",
+        "tool": "search_pdf",
+        "places": [
+          "210",
+          "298",
+          "107",
+          "211",
+          "215",
+          "296",
+          "61"
+        ]
+      },
+      {
+        "type": "tool",
+        "tool": "web_lookup",
+        "argument": "how to run tests with GitHub Actions"
+      },
+      {
+        "type": "found",
+        "tool": "web_lookup",
+        "places": [
+          "fair2-for-research-software.github.io",
+          "github.com",
+          "specstory.com"
+        ]
+      }
+    ],
     "answer": {
-      "text": "Not in this PDF. From the web:\n\nCreate a workflow file in your repository (e.g., `.github/workflows/tests.yml`) that tells GitHub what to do when code is pushed or a pull request is opened:\n\n```yaml\nname: Run tests\non:\n  push:\n    branches: [ main ]          # run on pushes to main\n  pull_request:\n    branches: [ main ]          # also run on PRs targeting main\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4          # check out the code\n      - name: Set up <language>\n        uses: actions/setup-<language>@v4   # e.g., setup-python, setup-node\n        with:\n          <language>-version: <version>   # specify version\n      - run: <install-command>            # e.g., pip install -r requirements.txt or npm install\n      - run: <test-command>               # e.g., pytest, npm test\n```\n\nThe workflow checks out the repository, installs the required tools, and runs your test command; the job fails if the test command returns a non-zero exit code, and the results appear on the pull request or commit page. [9][10][11]",
+      "text": "Not in this PDF. From the web:\n\nCreate a workflow file in `.github/workflows/` that runs your test command on each push or pull request.  \n\nAdd a YAML file (e.g., `test.yml`) with:\n\n```yaml\nname: Run Tests\non:\n  push:\n    branches: [ main ]          # run on pushes to main\n  pull_request:\n    branches: [ main ]          # also run on PRs to main\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4          # check out the code\n      - name: Set up language\n        uses: actions/setup-<lang>@v4       # e.g., setup-node, setup-python\n        with:\n          <lang>-version: <version>\n      - run: <install-deps-command>        # e.g., npm install, pip install -r requirements.txt\n      - run: <test-command>                # e.g., npm test, pytest\n```\n\nThis file tells GitHub to fetch the repository, install dependencies, and execute your test suite whenever code is pushed to `main` or a pull request targets `main` [9][10][11].",
       "tools": [
         "search_pdf",
         "web_lookup"
@@ -89,6 +153,28 @@
           "url": "https://specstory.com/learning/ci-cd/github-actions-checks"
         }
       ]
+    }
+  },
+  {
+    "question": "What is 15% of 2,480?",
+    "steps": [
+      {
+        "type": "tool",
+        "tool": "calculator",
+        "argument": "2480 * 15 / 100"
+      },
+      {
+        "type": "found",
+        "tool": "calculator",
+        "places": []
+      }
+    ],
+    "answer": {
+      "text": "15% of 2,480 is 372.\n\nCalculated using 2480 × 15 ÷ 100 = 372.",
+      "tools": [
+        "calculator"
+      ],
+      "sources": []
     }
   }
 ]
