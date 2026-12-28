@@ -108,9 +108,12 @@ question + recent chat -> [decide] -- can answer --> answer + tool used + source
 | [ Ask a question...                                        ] |
 +--------------------------------------------------------------+
 ```
-- Three example questions to click. Their answers are saved from real runs and labelled "saved answer", so a first
-  visit is instant and uses none of the limit. Changing PDF clears the chat.
-- The highlighted sentence is the one in the cited passage sharing most words with the answer.
+The sketch above was the first idea. After the owner's review the page became one idea per screen:
+
+- Home has only a headline and "Upload a PDF". "Try demo" at the top right opens *Pro Git* with sample questions.
+- A sample question replays a real saved run, labelled "Saved run", so it uses none of the limit. Changing PDF clears the chat.
+- The answer starts with its main point in large text. Pointing at a source number shows the page it came from.
+- The highlighted sentence is the one in the cited passage closest to the answer in words, for its length.
 
 ### When something fails
 - Groq per-minute limit (about one question a minute across all visitors): wait and continue by itself, showing a

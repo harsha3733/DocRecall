@@ -98,7 +98,7 @@ def ask_question(body: Question) -> StreamingResponse:
     history = [(e.question[:MAX_QUESTION_LENGTH], e.answer[:MAX_EARLIER_ANSWER_LENGTH]) for e in body.history]
 
     def work(send: Callable[[dict], None]) -> dict:
-        answer = ask(body.question, history, doc, on_wait=lambda seconds: send({"type": "waiting", "seconds": seconds}))
+        answer = ask(body.question, history, doc, on_event=send)
         return {"type": "answer", **asdict(answer)}
 
     return stream_events(work)

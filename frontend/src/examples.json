@@ -1,0 +1,180 @@
+[
+  {
+    "question": "How do I undo my last commit but keep the changes?",
+    "steps": [
+      {
+        "type": "tool",
+        "tool": "search_pdf",
+        "argument": "undo last commit keep changes"
+      },
+      {
+        "type": "found",
+        "tool": "search_pdf",
+        "places": [
+          "46",
+          "49",
+          "243",
+          "248",
+          "244",
+          "446",
+          "455"
+        ]
+      }
+    ],
+    "answer": {
+      "text": "Use `git reset HEAD^` (or `git reset --soft HEAD~1`) to undo the most recent commit while leaving the changes in your working tree.  \n\nThis command removes the last commit from the history but keeps the modified files unstaged (or staged with `--soft`), so you can edit, stage, and recommit them as needed[4].",
+      "tools": [
+        "search_pdf"
+      ],
+      "sources": [
+        {
+          "number": 4,
+          "kind": "pdf",
+          "text": "ch effectively undoes that commit and leaves the modified files unstaged. Now\nyou can stage and commit files until you have several commits, and run git rebase --continue\nwhen you’re done:\n$ git reset HEAD^\n$ git add README\n$ git commit -m 'Update README formatting'\n$ git add lib/simplegit.rb\n$ git commit -m 'Add blame'\n$ git rebase --continue\nGit applies the last commit (a5f4a0d) in the script, and your history looks like this:\n$ git log -4 --pretty=format:\"%h %s\"\n1c002dd Add cat-file\n9b29157 A",
+          "page": "248",
+          "title": "",
+          "url": ""
+        }
+      ]
+    }
+  },
+  {
+    "question": "When should I not use rebase?",
+    "steps": [
+      {
+        "type": "tool",
+        "tool": "search_pdf",
+        "argument": "when not to use rebase"
+      },
+      {
+        "type": "found",
+        "tool": "search_pdf",
+        "places": [
+          "160",
+          "100",
+          "104",
+          "289",
+          "103",
+          "249",
+          "53"
+        ]
+      }
+    ],
+    "answer": {
+      "text": "Don’t rebase commits that are already public or that other people may have based work on.  \n\n- The book warns: “Do not rebase commits that exist outside your repository and that people may have based work on” [2].  \n- It adds that you’re safe only when “you only ever rebase commits that have never left your own computer… If you rebase commits that have already been pushed publicly, and people may have based work on those commits, then you may be in for some frustrating trouble” [5].",
+      "tools": [
+        "search_pdf"
+      ],
+      "sources": [
+        {
+          "number": 2,
+          "kind": "pdf",
+          "text": "Figure 43. Final commit history\nThe Perils of Rebasing\nAhh, but the bliss of rebasing isn’t without its drawbacks, which can be summed up in a single line:\nDo not rebase commits that exist outside your repository and that people may have based\nwork on.\nIf you follow that guideline, you’ll be fine. If you don’t, people will hate you, and you’ll be scorned\nby friends and family.\nWhen you rebase stuff, you’re abandoning existing commits and creating new ones that are similar\nbut different. If you p",
+          "page": "100",
+          "title": "",
+          "url": ""
+        },
+        {
+          "number": 5,
+          "kind": "pdf",
+          "text": "ase config\nvalue with something like git config --global pull.rebase true.\nIf you only ever rebase commits that have never left your own computer, you’ll be just fine. If you\nrebase commits that have been pushed, but that no one else has based commits from, you’ll also be\nfine. If you rebase commits that have already been pushed publicly, and people may have based\nwork on those commits, then you may be in for some frustrating trouble, and the scorn of your\nteammates.\nIf you or a partner does fin",
+          "page": "103",
+          "title": "",
+          "url": ""
+        }
+      ]
+    }
+  },
+  {
+    "question": "How do I run my tests with GitHub Actions?",
+    "steps": [
+      {
+        "type": "tool",
+        "tool": "search_pdf",
+        "argument": "GitHub Actions test run"
+      },
+      {
+        "type": "found",
+        "tool": "search_pdf",
+        "places": [
+          "210",
+          "298",
+          "107",
+          "211",
+          "215",
+          "296",
+          "61"
+        ]
+      },
+      {
+        "type": "tool",
+        "tool": "web_lookup",
+        "argument": "how to run tests with GitHub Actions"
+      },
+      {
+        "type": "found",
+        "tool": "web_lookup",
+        "places": [
+          "fair2-for-research-software.github.io",
+          "github.com",
+          "specstory.com"
+        ]
+      }
+    ],
+    "answer": {
+      "text": "Not in this PDF. From the web:\n\nCreate a workflow file in `.github/workflows/` that runs your test command on each push or pull request.  \n\nAdd a YAML file (e.g., `test.yml`) with:\n\n```yaml\nname: Run Tests\non:\n  push:\n    branches: [ main ]          # run on pushes to main\n  pull_request:\n    branches: [ main ]          # also run on PRs to main\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4          # check out the code\n      - name: Set up language\n        uses: actions/setup-<lang>@v4       # e.g., setup-node, setup-python\n        with:\n          <lang>-version: <version>\n      - run: <install-deps-command>        # e.g., npm install, pip install -r requirements.txt\n      - run: <test-command>                # e.g., npm test, pytest\n```\n\nThis file tells GitHub to fetch the repository, install dependencies, and execute your test suite whenever code is pushed to `main` or a pull request targets `main` [9][10][11].",
+      "tools": [
+        "search_pdf",
+        "web_lookup"
+      ],
+      "sources": [
+        {
+          "number": 9,
+          "kind": "web",
+          "text": "",
+          "page": "",
+          "title": "Software Testing for Research - Python: Continuous Integration with GitHub Actions",
+          "url": "https://fair2-for-research-software.github.io/python-testing-for-research/instructor/10-CI.html"
+        },
+        {
+          "number": 10,
+          "kind": "web",
+          "text": "",
+          "page": "",
+          "title": "How can I create a GitHub Actions workflow that automatically runs tests whenever I push code to the main branch? · community · Discussion #187903 · GitHub",
+          "url": "https://github.com/orgs/community/discussions/187903"
+        },
+        {
+          "number": 11,
+          "kind": "web",
+          "text": "",
+          "page": "",
+          "title": "How to run tests in GitHub Actions | SpecStory",
+          "url": "https://specstory.com/learning/ci-cd/github-actions-checks"
+        }
+      ]
+    }
+  },
+  {
+    "question": "What is 15% of 2,480?",
+    "steps": [
+      {
+        "type": "tool",
+        "tool": "calculator",
+        "argument": "2480 * 15 / 100"
+      },
+      {
+        "type": "found",
+        "tool": "calculator",
+        "places": []
+      }
+    ],
+    "answer": {
+      "text": "15% of 2,480 is 372.\n\nCalculated using 2480 × 15 ÷ 100 = 372.",
+      "tools": [
+        "calculator"
+      ],
+      "sources": []
+    }
+  }
+]

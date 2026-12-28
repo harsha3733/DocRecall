@@ -24,9 +24,9 @@ def fake_ask(monkeypatch):
         result = Answer("Use `git remote rename` [1].", ["search_pdf"], [Source(1, "pdf", "passage", page="55")])
         calls = []
 
-        def __call__(self, question, history, doc, on_wait):
+        def __call__(self, question, history, doc, on_event):
             self.calls.append((question, history, doc))
-            on_wait(7)
+            on_event({"type": "waiting", "seconds": 7})
             if isinstance(self.result, Exception):
                 raise self.result
             return self.result

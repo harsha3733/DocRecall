@@ -196,7 +196,15 @@ thread, which puts events in a queue, and sends each one at once as a line of JS
 ### Measured on the laptop
 
 A 20-page upload took 6 seconds, and the API peaked at 310 MB after that upload and two real questions. Render allows
-512 MB. On a tenth of a processor the same upload should take about 1 to 2 minutes; that is an estimate until deployed.
+512 MB.
+
+### Measured on Render's free plan, 28 Dec 2026, one run each
+
+A question took 2.4 seconds, a 3-page upload 7.5 seconds and a 20-page upload 37 seconds. A question asked during that
+upload took 2.6 seconds. Render's memory chart was still empty.
+
+After 15 quiet minutes the server sleeps. Waking and answering took 30 seconds. While it wakes, Render refuses the first
+requests with error 502, so the page checks `/health` until it answers before sending anything (`wakeUp` in `api.js`).
 
 ### What could be better
 
@@ -204,3 +212,54 @@ A 20-page upload took 6 seconds, and the API peaked at 310 MB after that upload 
   one each time. Groq's own daily limit is what stops overuse. A real product would have logins or limits per address.
 - **"Only our page" is a browser rule** (called CORS). A program that is not a browser ignores it.
 - **Uploads would be lost with several servers**, since each has its own memory. A larger product would use a database.
+
+## Part 5: the page
+
+Code: `frontend/src/`. Tests: `App.test.jsx` and `text.test.js` beside it.
+
+React builds the page from **components**: functions that return what to show. When the data they hold (their **state**)
+changes, React redraws the parts that depend on it.
+
+| File | What it does |
+|---|---|
+| `App.jsx` | The whole page. Holds the chat, the chosen PDF and what is going on now, and picks the screen to show |
+| `Steps.jsx` | Shows what the agent is doing while the visitor waits |
+| `Answer.jsx` | One answer: the main point, the details, and a card with the source behind each number |
+| `Backdrop.jsx` | Connects the drifting pages to React and to the cursor |
+| `pages.js` | Draws the drifting pages |
+| `api.js` | Sends requests to our API and reads the events that come back |
+| `text.js` | Small text helpers: citations, the main point, the sentence to highlight, the pages to light up |
+| `examples.json` | Four real runs saved by `evaluation/save_examples.py`, steps included |
+
+**The screens.** `App.jsx` shows one at a time. No PDF chosen: home. A PDF being uploaded: its progress. *Pro Git* chosen
+with "Try demo": the sample questions. An uploaded PDF: "Ask away". After the first question: the chat.
+
+**The live steps are real.** While the agent works, `ask` in `agent.py` reports each step through `on_event`: the tool
+and the words it searches for, then the pages or sites it found. The API passes them on, and `Steps.jsx` puts them in
+plain words: "Searching Pro Git for ...", "Reading pages 54 and 55", "Not enough there. Searching the web for ...".
+A sample question replays the steps of a real saved run, 0.7 seconds apart, and its answer says "Saved run". It costs
+nothing and works while the server sleeps. Anything typed is always asked for real.
+
+**The light shows where to look.** `pages.js` draws on a canvas, about 60 times a second. While the agent works, the
+pages it is reading light up and fly forward. When the answer arrives they fade, and the glow settles behind the answer.
+Pointing at a source number opens its card and lights its page. The three moods are at the top of the file.
+
+**The main point comes first.** The agent's instructions ask for one short sentence first, then the details. `splitAnswer`
+shows that sentence large. If the first paragraph is long, a list or code, it stays at normal size.
+
+**What keeps it safe.** Text from PDFs, the web and the model is never run as HTML. Links written by the model stay
+plain text; only links from Tavily's results work, and only `http` and `https` ones. Pictures are not loaded.
+
+### Why these choices
+
+- **Vite** builds the page into plain files. Render serves those for free and they never sleep, so the page opens at
+  once and says "waking up" while the API starts.
+- **JavaScript, not TypeScript:** eight small files, and one less thing to explain. A larger page should use TypeScript.
+- **No state library or router:** there is one page.
+
+### What could be better
+
+- The answer appears all at once. Sending it word by word would feel faster still.
+- The highlight picks the sentence sharing most uncommon words with the answer, for its length. It can miss when the answer
+  uses other words.
+- Reloading the page loses the chat.
