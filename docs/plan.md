@@ -15,7 +15,7 @@
 - No LangChain code, no PyTorch. Model name is one setting: `MODEL = "openai/gpt-oss-120b"`.
 - Chunks 500 characters, overlap 75, never across pages. Search returns 8 passages, web lookup 3 results.
 - At most 3 tool calls a question; last 4 exchanges as history; 10 questions a session.
-- Uploads: at most 10 MB and 300 pages, in memory only.
+- Uploads: at most 10 MB, 20 pages and 80,000 characters, in memory only.
 - Keys `GROQ_API_KEY`, `TAVILY_API_KEY` only in `.env` and Render's settings, ignored by git from the first commit.
 - Tests never call Groq or Tavily. Commits use the GitHub no-reply identity.
 - Repo `harsha3733/DocRecall`. Each part is a branch and a pull request into `develop`; `main` gets finished releases. The owner merges. The book's PDF is never committed.
@@ -50,7 +50,7 @@
   - `test_chunks_overlap`: the second chunk starts with the last 75 characters of the first
   - `test_search_finds_the_right_page`: of three pages about cats, invoices and volcanoes, `search(doc, "lava eruption", k=1)[0].page == "3"`
   - `test_save_and_load_give_same_results`
-  - `test_bad_uploads`, parametrized, each raises `PdfError`: random bytes; password-protected; 301 pages; over 10 MB; no text (message contains `looks scanned`)
+  - `test_bad_uploads`, parametrized, each raises `PdfError`: random bytes; password-protected; 21 pages; over 10 MB; no text (message contains `looks scanned`)
 - [ ] **Step 3:** Run `uv run pytest -q`. Expected: fails on import.
 - [ ] **Step 4:** Implement. Embeddings: `fastembed` `BAAI/bge-small-en-v1.5`, `embed` for passages and `query_embed` for questions, in `faiss.IndexFlatIP`. "No text" means under 50 characters a page on average. Saved as `chunks.json` and `index.faiss`.
 - [ ] **Step 5:** Run `uv run pytest -q`. Expected: all pass. Commit.
@@ -109,8 +109,23 @@
 
 **Interfaces:** consumes `ask`, `Answer`, `LimitReached`, `check_upload`, `build_document`, `load_document`. Produces the API the page calls.
 
-- [ ] **Step 1:** Agree the exact requests and replies, and how an upload is remembered in 512 MB, before writing tests. Add them here.
-- [ ] **Step 2:** Failing tests with a fake `ask`: an answer with its sources; the 11th question refused; daily limit message; any other failure gives a plain message; a bad PDF gives its `PdfError` message; only our page's address may call it. Implement. Pass.
+- [x] **Step 1:** The requests and replies:
+
+| Request | Send | Get |
+|---|---|---|
+| `GET /health` | nothing | `{"status": "ok"}` once the API is awake |
+| `POST /documents` | the PDF's bytes as the body | events: `reading` (`done`, `total`), then `ready` (`document_id`, `pages`) |
+| `POST /ask` | `question`, `history` (list of `question`, `answer`), `document_id` (null for the book) | events: `waiting` (`seconds`), then `answer` (`text`, `tools`, `sources`) |
+
+  Events are lines of JSON sent as they happen, each with a `type`. The last one can instead be `limit` (`message`,
+  `daily`) or `error` (`message`). Requests refused at once get a normal error status with `detail`.
+
+  Decisions: the page keeps the chat and sends it with each question, so the API holds no chats and the book chat
+  survives the API falling asleep. Uploads are held in memory, the newest 10; a lost one is a 404 asking for the file
+  again. One upload is read at a time. The file name is not sent. Uploads are limited to 20 pages and 80,000 characters
+  until Render is measured.
+
+- [x] **Step 2:** Failing tests with a fake `ask`: an answer with its sources; the 11th question refused; daily limit message; any other failure gives a plain message; a bad PDF gives its `PdfError` message; only our page's address may call it. Implement. Pass.
 - [ ] **Step 3:** Deploy on Render with the owner. Measure memory, answer time, wake time and upload time. Set the page limit from that. Over 512 MB: stop and decide with the owner.
 
 ### Task 5: The React page

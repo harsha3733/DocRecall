@@ -235,8 +235,8 @@ def clean_citations(text: str, known: set[int]) -> tuple[str, set[int]]:
 def finish(state: State) -> Answer:
     sources = state["sources"]
     text = (state["messages"][-1].get("content") or "").strip()
-    # The model writes non-breaking hyphens, which break a command when it is copied
-    text = text.replace("\u2011", "-")
+    # The model writes non-breaking hyphens and spaces, which break a command when it is copied
+    text = text.replace("\u2011", "-").replace("\u202f", " ").replace("\u00a0", " ")
     if not text:
         raise RuntimeError("The model gave an empty answer")
     text, cited = clean_citations(text, {s.number for s in sources})
