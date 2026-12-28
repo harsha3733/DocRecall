@@ -20,8 +20,9 @@ It searches the PDF first. If the PDF has no answer, it says so, searches the we
 | Place | What it holds | Status |
 |---|---|---|
 | `docrecall/ingest.py` | Turns a PDF into searchable passages | Done |
-| `book/` | The prepared index of the built-in book, *Pro Git* | Part 2 |
-| `evaluation/` | 30 test questions and the scoring script | Parts 2 and 6 |
+| `book/` | The prepared index of the built-in book, *Pro Git* | Done |
+| `evaluation/` | The test questions and the scoring script | Search score done, answers in part 6 |
+| `.github/workflows/` | Runs the tests on every pull request | Done |
 | `docrecall/tools.py` | The calculator and web lookup | Part 4 |
 | `docrecall/agent.py` | The LangGraph agent | Part 4 |
 | `docrecall/view.py`, `app.py` | The web page | Part 5 |
@@ -37,4 +38,5 @@ It searches the PDF first. If the PDF has no answer, it says so, searches the we
 
 ## Licence
 
-The code is MIT.
+The code is MIT. The files in `book/` come from *Pro Git* by Scott Chacon and Ben Straub and stay under
+CC BY-NC-SA 3.0. See `book/CREDIT.md`.

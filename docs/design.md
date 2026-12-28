@@ -69,7 +69,7 @@ question + recent chat -> [decide] -- can answer --> answer + tool used + source
 | `evaluate.py` and `questions.json` | The scores | none extra |
 
 ### Ingest
-- Chunks of about 1,000 characters with 150 overlap, never crossing a page, so each has exactly one page number.
+- Chunks of 500 characters with 75 overlap (changed from 1,000 and 150 after measuring, see `walkthrough.md`), never crossing a page, so each has exactly one page number.
 - Embeddings: a small English Hugging Face model (`BAAI/bge-small-en-v1.5`) through `fastembed`, no PyTorch.
 - The book's chunks and index are built once on the owner's machine and committed, with the book's credit and licence
   beside them. The PDF itself is not committed; the README links to it. Our code is MIT.
@@ -84,7 +84,7 @@ question + recent chat -> [decide] -- can answer --> answer + tool used + source
   for the web or for current information. Direct answers are for greetings and questions about the chat itself.
 - The model name is one setting. `decide` sends instructions, the last 4 exchanges and any tool results.
 - At most 3 tool calls per question; after that the model must answer with what it has.
-- `search_pdf` returns the best 4 passages, numbered. The model cites them as [1], [2]. Citations to numbers that were
+- `search_pdf` returns the best 8 passages, numbered. The model cites them as [1], [2]. Citations to numbers that were
   not retrieved are removed.
 - `calculator` parses arithmetic only; it never runs text as code.
 - `web_lookup` returns 3 short results with title and link, numbered on from the PDF passages. The page lists the ones
@@ -128,7 +128,7 @@ question + recent chat -> [decide] -- can answer --> answer + tool used + source
 
 30 questions: 20 answerable from the book (with the page and the facts the answer must contain), 4 the book cannot
 answer, 3 calculator, 3 web. Reported in the README:
-1. Right page among the 4 passages found (20 questions, no model needed).
+1. Right page among the 8 passages found (20 questions, plus 10 not used for tuning; no model needed).
 2. Right tool chosen (30).
 3. Answer contains the expected facts, or correctly says "not in this PDF" with web sources (24).
 
