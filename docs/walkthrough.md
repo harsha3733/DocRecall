@@ -80,7 +80,81 @@ see before a question. Word search gained one question at most, which is within 
 questions are the fairer check, but 10 is a small number.
 
 **Still missed:** ignoring files, marking a release, submodules in one command, and where hooks go. In each, the
-question uses different words from the book ("mark a release" against "tag"). In part 4 the agent writes its own search
+question uses different words from the book ("mark a release" against "tag"). In part 3 the agent writes its own search
 words, which may help.
 
 **Automatic tests.** `.github/workflows/tests.yml` runs all tests on GitHub for every pull request.
+
+## Part 3: the agent
+
+Code: `docrecall/agent.py`, `docrecall/tools.py`, `docrecall/ask.py`. Tests: `tests/test_agent.py`,
+`tests/test_tools.py`.
+
+**What makes it an agent?** Plain RAG always searches, then answers. Here the model decides what to do next, sees the
+result, and decides again.
+
+```
+question -> [decide] -- can answer --> answer
+              ^   |
+              |   v needs a tool
+            [run_tool]   search_pdf | web_lookup | calculator
+```
+
+**The LangGraph words**
+
+- **State:** the notes passed from step to step. Ours holds the messages, the sources found, the tools used and how
+  many tool calls were made (`State`).
+- **Node:** a step, which is a plain function. We have two: `decide` asks the model, `run_tool` runs a tool.
+- **Edge:** what comes next. After `run_tool` we always go back to `decide`. After `decide`, `next_step` looks at the
+  reply: a tool request goes to `run_tool`, an answer ends the loop.
+
+**One question, step by step:** "How do I run tests with GitHub Actions?"
+
+1. `decide`: the model asks for `search_pdf`. It cannot run anything itself, it only writes down what it wants.
+2. `run_tool`: our code searches the book and gives back 8 numbered passages.
+3. `decide`: none of them answers it, so the model asks for `web_lookup`.
+4. `run_tool`: Tavily returns 3 pages, numbered on from 9.
+5. `decide`: the model answers and cites [9].
+6. `finish`: our code adds "Not in this PDF. From the web:" and attaches the sources.
+
+**What code guarantees, whatever the model writes**
+
+| Risk | What the code does |
+|---|---|
+| It loops for ever | After 3 tool calls it gets no more tools and must answer |
+| It invents a source number | Numbers we never gave are removed (`clean_citations`) |
+| It invents a link | Links come from the search result, never from the model |
+| It forgets to cite a web page | Every web result it was given is listed |
+| It asks for a tool that does not exist | It is told so and tries again |
+| A sum contains code | `calculate` accepts only numbers and arithmetic, and never runs text |
+| The web search is down | It is told, and says so |
+| Groq's limit is reached | Waits up to a minute, then stops with a clear message |
+
+What code cannot guarantee: that the model searches the PDF first and answers only from it. That is an instruction, so
+it is measured with the test questions.
+
+**How it is tested without spending the limit:** `ask` takes the model as an argument. Tests pass a fake one with
+scripted replies.
+
+**Is the web lookup web scraping?** No. Scraping means our own code opens pages and picks text out of their HTML, which
+breaks when a page changes and may be against a site's rules. We call Tavily, a search service made for agents: we send
+a query, and it returns the title, link and useful text of matching pages as data (`web_lookup`).
+
+### First trial with the real model
+
+10 questions on 28 Dec 2026 with `openai/gpt-oss-120b`: 4 the plain search had missed, 1 it had found, 2 the book
+cannot answer, 1 sum and 2 web questions.
+
+- **Right tool: 10 of 10.** Both questions the book cannot answer went to the PDF first, then the web, with links.
+- **The 4 questions plain search missed were all answered, from the right pages.** The agent turned "mark a release"
+  into "tag release version message", and searched again when the first try was not enough. This is why an agent can
+  beat a single search.
+- **Correct answer: 9 of 10.** Asked for the latest Git version, it said 2.56.1. Git 2.98.0 had come out a week
+  earlier, and the web pages it was given were out of date. Showing the source lets a reader check, but it does not
+  make the source right.
+- **One missing citation:** a detail about `.git/info/exclude` came from page 376, which it read but did not cite.
+- **Cost:** 2.5 model calls and about 3,200 tokens a question on average. 100 calls a day means about 40 questions a day.
+- **Speed:** 4 to 30 seconds. Most of the slow ones were waiting for the limit of 8,000 tokens a minute.
+- **Found and fixed:** the model wrote a lookalike hyphen in commands, so a copied command would have failed.
+
+Ten questions is a trial, not the final score. Part 6 runs all 30.

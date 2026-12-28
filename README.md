@@ -23,13 +23,22 @@ It searches the PDF first. If the PDF has no answer, it says so, searches the we
 | `book/` | The prepared index of the built-in book, *Pro Git* | Done |
 | `evaluation/` | The test questions and the scoring script | Search score done, answers in part 6 |
 | `.github/workflows/` | Runs the tests on every pull request | Done |
-| `docrecall/tools.py` | The calculator and web lookup | Part 4 |
-| `docrecall/agent.py` | The LangGraph agent | Part 4 |
-| `docrecall/view.py`, `app.py` | The web page | Part 5 |
+| `docrecall/tools.py` | The calculator and web lookup | Done |
+| `docrecall/agent.py` | The LangGraph agent | Done |
+| `docrecall/ask.py` | Ask questions in the terminal | Done |
+| `docrecall/api.py` | The web API (FastAPI) | Part 4 |
+| `frontend/` | The web page (React) | Part 5 |
 | `tests/` | Automated tests, one file per module | Every part |
 | `docs/design.md` | What we are building and why | Done |
 | `docs/plan.md` | The build steps | Done |
 | `docs/walkthrough.md` | Each finished part explained in plain words | Grows with every part |
+
+## Try it in the terminal
+
+1. Install [uv](https://docs.astral.sh/uv/), then run `uv sync`.
+2. Copy `.env.example` to `.env` and put in your free [Groq](https://console.groq.com) and
+   [Tavily](https://app.tavily.com) keys.
+3. Run `uv run --env-file .env python -m docrecall.ask`.
 
 ## How changes are made
 
