@@ -11,7 +11,7 @@ if __name__ == "__main__":
     print(f"Ask about {book.title}. Press Enter on an empty line to stop.")
     while question := input("\nYou: ").strip():
         try:
-            answer = ask(question, history, book, on_wait=lambda seconds: print(f"  waiting {seconds}s for Groq's limit"))
+            answer = ask(question, history, book, on_event=lambda event: print(f"  {event}"))
         except LimitReached as limit:
             print(limit)
             continue

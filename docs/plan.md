@@ -115,7 +115,7 @@
 |---|---|---|
 | `GET /health` | nothing | `{"status": "ok"}` once the API is awake |
 | `POST /documents` | the PDF's bytes as the body | events: `reading` (`done`, `total`), then `ready` (`document_id`, `pages`) |
-| `POST /ask` | `question`, `history` (list of `question`, `answer`), `document_id` (null for the book) | events: `waiting` (`seconds`), then `answer` (`text`, `tools`, `sources`) |
+| `POST /ask` | `question`, `history` (list of `question`, `answer`), `document_id` (null for the book) | events: `tool` (`tool`, `argument`), `found` (`tool`, `places`) and `waiting` (`seconds`), then `answer` (`text`, `tools`, `sources`) |
 
   Events are lines of JSON sent as they happen, each with a `type`. The last one can instead be `limit` (`message`,
   `daily`) or `error` (`message`). Requests refused at once get a normal error status with `detail`.
@@ -130,11 +130,11 @@
 
 ### Task 5: The React page
 
-**Files:** Create `frontend/`, `examples.json`
+**Files:** Create `frontend/`, `frontend/src/examples.json`, `evaluation/save_examples.py`
 
-- [ ] **Step 1:** Show the owner a sketch of the page and agree the look.
-- [ ] **Step 2:** Failing tests, then the page: "PDF passages" and "Web sources" with links under each answer; highlighted sentence; countdown while waiting; "waking up" while the API starts; saved examples labelled "saved answer"; a new PDF clears the chat; PDF and web text shown as plain text, never as HTML; only `http` and `https` links work.
-- [ ] **Step 3:** Save the three examples from real runs, one of them a web answer.
+- [x] **Step 1:** Show the owner a sketch of the page and agree the look.
+- [x] **Step 2:** Failing tests, then the page: black with violet, lit by the cursor; the agent's steps shown live; "PDF passages" and "Web sources" with links under each answer; highlighted sentence; countdown while waiting; "waking up" while the API starts; saved examples labelled "saved answer"; a new PDF clears the chat; PDF and web text shown as plain text, never as HTML; only `http` and `https` links work.
+- [x] **Step 3:** Save the three examples from real runs, one of them a web answer.
 - [ ] **Step 4:** Use the page in a browser: a book question, a follow-up, one the book can't answer, an upload, a phone-width window. Deploy on Render.
 
 ### Task 6: Scores, README, release

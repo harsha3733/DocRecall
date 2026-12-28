@@ -1,0 +1,70 @@
+// Talks to docrecall/api.py. Long replies arrive as events: lines of JSON, sent as they happen.
+
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+const FINAL_EVENTS = ["answer", "ready"];
+const UNREACHABLE = "Could not reach the server. Check your connection and try again.";
+const RETRY_AFTER = 2000;
+const GIVE_UP_AFTER = 120_000;
+
+async function isAwake() {
+  try {
+    return (await fetch(`${API_URL}/health`)).ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Waits until the API answers. The free server sleeps after 15 quiet minutes, takes about 30 seconds to wake, and
+ * refuses requests until then, so nothing may be sent before this returns.
+ */
+export async function wakeUp(onAsleep) {
+  const notice = setTimeout(onAsleep, 1500);
+  const started = Date.now();
+  try {
+    while (!(await isAwake())) {
+      if (!navigator.onLine || Date.now() - started > GIVE_UP_AFTER) throw new Error(UNREACHABLE);
+      await new Promise((next) => setTimeout(next, RETRY_AFTER));
+    }
+  } finally {
+    clearTimeout(notice);
+  }
+}
+
+/** Sends the request, calls onProgress for each event on the way, and returns the last event. */
+async function lastEvent(path, options, onProgress) {
+  await wakeUp(() => onProgress({ type: "waking" }));
+  let response;
+  try {
+    response = await fetch(API_URL + path, { method: "POST", ...options });
+  } catch {
+    throw new Error(UNREACHABLE);
+  }
+  if (!response.ok) {
+    const { detail } = await response.json().catch(() => ({}));
+    throw new Error(typeof detail === "string" ? detail : "Something went wrong. Please try again.");
+  }
+
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let text = "";
+  while (true) {
+    const { done, value } = await reader.read().catch(() => ({ done: true }));
+    if (done) throw new Error("The connection was lost. Please try again.");
+    const lines = (text + value).split("\n");
+    text = lines.pop(); // the last piece may be half a line
+    for (const event of lines.map((line) => JSON.parse(line))) {
+      if (event.type === "limit" || event.type === "error") throw new Error(event.message);
+      if (FINAL_EVENTS.includes(event.type)) return event;
+      onProgress(event);
+    }
+  }
+}
+
+export function askQuestion(question, history, documentId, onProgress) {
+  const body = JSON.stringify({ question, history, document_id: documentId });
+  return lastEvent("/ask", { body, headers: { "Content-Type": "application/json" } }, onProgress);
+}
+
+export function uploadPdf(file, onProgress) {
+  return lastEvent("/documents", { body: file, headers: { "Content-Type": "application/pdf" } }, onProgress);
+}

@@ -27,8 +27,8 @@ It searches the PDF first. If the PDF has no answer, it says so, searches the we
 | `docrecall/agent.py` | The LangGraph agent | Done |
 | `docrecall/ask.py` | Ask questions in the terminal | Done |
 | `docrecall/api.py` | The web API (FastAPI) | Done |
-| `render.yaml`, `.python-version` | How Render builds and runs the API | Written, first deploy next |
-| `frontend/` | The web page (React) | Part 5 |
+| `render.yaml`, `.python-version` | How Render builds and runs the API and the page | API live, page next |
+| `frontend/` | The web page (React) | Done, not online yet |
 | `tests/` | Automated tests, one file per module | Every part |
 | `docs/design.md` | What we are building and why | Done |
 | `docs/plan.md` | The build steps | Done |
@@ -45,6 +45,11 @@ It searches the PDF first. If the PDF has no answer, it says so, searches the we
 
 `uv run --env-file .env uvicorn docrecall.api:app --reload`, then open http://localhost:8000/docs to see and try every request.
 
+## Run the page
+
+Start the API as above. Then, with [Node](https://nodejs.org) 22.12 or newer, run `npm install` and `npm run dev` inside `frontend/`
+and open http://localhost:5173.
+
 ## How changes are made
 
 `main` holds finished releases. `develop` holds the work so far. Each part is built on its own branch and joins
@@ -52,5 +57,5 @@ It searches the PDF first. If the PDF has no answer, it says so, searches the we
 
 ## Licence
 
-The code is MIT. The files in `book/` come from *Pro Git* by Scott Chacon and Ben Straub and stay under
+The code is MIT. The files in `book/`, and the passages in `frontend/src/examples.json`, come from *Pro Git* by Scott Chacon and Ben Straub and stay under
 CC BY-NC-SA 3.0. See `book/CREDIT.md`.

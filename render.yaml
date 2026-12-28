@@ -1,4 +1,4 @@
-# Tells Render how to build and run the API.
+# Tells Render how to build and run the API and the page.
 services:
   - type: web
     name: docrecall-api
@@ -18,5 +18,17 @@ services:
         sync: false
       - key: TAVILY_API_KEY
         sync: false
+      # The only page browsers may call the API from
       - key: PAGE_URL
-        sync: false
+        value: https://docrecall.onrender.com
+
+  - type: web
+    name: docrecall
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: VITE_API_URL
+        value: https://docrecall-api.onrender.com

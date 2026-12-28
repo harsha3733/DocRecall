@@ -208,3 +208,26 @@ def test_no_tools_are_offered_when_not_allowed():
     client = FakeGroq(completion("hi"))
     call_groq([], False, lambda s: None, client=client)
     assert "tools" not in client.request
+
+
+def test_reports_each_step_as_it_happens():
+    steps = []
+    model = FakeModel(use("search_pdf", {"query": "lava"}), use("web_lookup", {"query": "volcano"}), say("Yes [4]."))
+    ask("question", [], DOC, llm=model, web=lambda query: WEB, on_event=steps.append)
+    assert steps[0] == {"type": "tool", "tool": "search_pdf", "argument": "lava"}
+    assert steps[1]["type"] == "found" and sorted(steps[1]["places"]) == ["1", "2", "3"]
+    assert steps[2:] == [
+        {"type": "tool", "tool": "web_lookup", "argument": "volcano"},
+        {"type": "found", "tool": "web_lookup", "places": ["example.com"]},
+    ]
+
+
+def test_reports_waiting_for_the_limit():
+    steps = []
+
+    def busy(messages, allow_tools, on_wait):
+        on_wait(9)
+        return say("Hello")
+
+    ask("Hi", [], DOC, llm=busy, on_event=steps.append)
+    assert steps == [{"type": "waiting", "seconds": 9}]

@@ -14,6 +14,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TypedDict
+from urllib.parse import urlsplit
 
 import groq
 from langgraph.graph import END, START, StateGraph
@@ -174,7 +175,15 @@ def read_argument(name: str, arguments: str) -> str:
     return value
 
 
-def build_graph(doc: Document, llm: Callable, web: Callable, on_wait: Callable[[int], None]):
+def places_of(sources: list[Source]) -> list[str]:
+    """The pages and web sites of the sources, each named once."""
+    return list(dict.fromkeys(s.page if s.kind == "pdf" else urlsplit(s.url).netloc for s in sources))
+
+
+def build_graph(doc: Document, llm: Callable, web: Callable, on_event: Callable[[dict], None]):
+    def on_wait(seconds: int) -> None:
+        on_event({"type": "waiting", "seconds": seconds})
+
     def decide(state: State) -> dict:
         allow_tools = state["calls"] < MAX_TOOL_CALLS
         try:
@@ -193,7 +202,9 @@ def build_graph(doc: Document, llm: Callable, web: Callable, on_wait: Callable[[
         name, sources, tools = call["function"]["name"], list(state["sources"]), state["tools"]
         try:
             argument = read_argument(name, call["function"]["arguments"])
+            on_event({"type": "tool", "tool": name, "argument": argument})
             result = use_tool(name, argument, doc, sources, web)
+            on_event({"type": "found", "tool": name, "places": places_of(sources[len(state["sources"]) :])})
             tools = tools + [name]
         except ValueError as error:
             result = f"Error: {error}"
@@ -256,9 +267,12 @@ def ask(
     doc: Document,
     llm: Callable = call_groq,
     web: Callable = web_lookup,
-    on_wait: Callable[[int], None] = lambda seconds: None,
+    on_event: Callable[[dict], None] = lambda event: None,
 ) -> Answer:
-    """Answers one question. History is the earlier (question, answer) pairs, oldest first."""
+    """Answers one question. History is the earlier (question, answer) pairs, oldest first.
+
+    on_event is told about each step as it happens: "tool", "found" or "waiting".
+    """
     messages = [{"role": "system", "content": INSTRUCTIONS.format(title=doc.title)}]
     for earlier_question, earlier_answer in history[-HISTORY_LENGTH:]:
         # Old source numbers would be mistaken for this question's sources
@@ -266,4 +280,4 @@ def ask(
         messages += [{"role": "user", "content": earlier_question}, {"role": "assistant", "content": earlier_answer}]
     messages.append({"role": "user", "content": question})
     start = {"messages": messages, "sources": [], "tools": [], "calls": 0}
-    return finish(build_graph(doc, llm, web, on_wait).invoke(start))
+    return finish(build_graph(doc, llm, web, on_event).invoke(start))

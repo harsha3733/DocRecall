@@ -196,7 +196,15 @@ thread, which puts events in a queue, and sends each one at once as a line of JS
 ### Measured on the laptop
 
 A 20-page upload took 6 seconds, and the API peaked at 310 MB after that upload and two real questions. Render allows
-512 MB. On a tenth of a processor the same upload should take about 1 to 2 minutes; that is an estimate until deployed.
+512 MB.
+
+### Measured on Render's free plan, 28 Dec 2026, one run each
+
+A question took 2.4 seconds, a 3-page upload 7.5 seconds and a 20-page upload 37 seconds. A question asked during that
+upload took 2.6 seconds. Render's memory chart was still empty.
+
+After 15 quiet minutes the server sleeps. Waking and answering took 30 seconds. While it wakes, Render refuses the first
+requests with error 502, so the page checks `/health` until it answers before sending anything (`wakeUp` in `api.js`).
 
 ### What could be better
 
@@ -204,3 +212,45 @@ A 20-page upload took 6 seconds, and the API peaked at 310 MB after that upload 
   one each time. Groq's own daily limit is what stops overuse. A real product would have logins or limits per address.
 - **"Only our page" is a browser rule** (called CORS). A program that is not a browser ignores it.
 - **Uploads would be lost with several servers**, since each has its own memory. A larger product would use a database.
+
+## Part 5: the page
+
+Code: `frontend/src/`. Tests: `App.test.jsx` and `text.test.js` beside it.
+
+React builds the page from **components**: functions that return what to show. When the data they hold (their **state**)
+changes, React redraws the parts that depend on it.
+
+| File | What it does |
+|---|---|
+| `App.jsx` | The whole page. Holds the chat, the chosen PDF and what is going on now |
+| `Steps.jsx` | Shows what the agent is doing while the visitor waits |
+| `Answer.jsx` | One answer: the text, its citations and its sources |
+| `Backdrop.jsx` | The book's passages behind the page, lit by the cursor |
+| `api.js` | Sends requests to our API and reads the events that come back |
+| `text.js` | Turns [1] into a link, and finds the sentence to highlight |
+| `examples.json` | Three real answers saved by `evaluation/save_examples.py`, so a first visit is instant |
+
+**The live steps are real.** While the agent works, `ask` in `agent.py` reports each step through `on_event`: the tool
+and the words it searches for, then the pages or sites it found. The API passes them on, and `Steps.jsx` puts them in
+plain words: "Searching Pro Git for ...", "Reading pages 54 and 55", "Not enough there. Searching the web for ...".
+Nothing is timed or invented to look busy.
+
+**The cursor light.** `Backdrop.jsx` writes the cursor's position into two CSS variables, `--x` and `--y`. The passages
+are drawn twice, nearly black and in violet, and the violet copy shows only in a circle around that position. The
+borders use the same circle. The passages are the ones behind the newest answer.
+
+**What keeps it safe.** Text from PDFs, the web and the model is never run as HTML. Links written by the model stay
+plain text; only links from Tavily's results work, and only `http` and `https` ones. Pictures are not loaded.
+
+### Why these choices
+
+- **Vite** builds the page into plain files. Render serves those for free and they never sleep, so the page opens at
+  once and says "waking up" while the API starts.
+- **JavaScript, not TypeScript:** seven small files, and one less thing to explain. A larger page should use TypeScript.
+- **No state library or router:** there is one page.
+
+### What could be better
+
+- The answer appears all at once. Sending it word by word would feel faster still.
+- The highlight picks the sentence sharing most words with the answer. It can miss when the answer uses other words.
+- Reloading the page loses the chat.

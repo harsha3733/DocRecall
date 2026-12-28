@@ -1,0 +1,94 @@
+[
+  {
+    "question": "How do I undo my last commit but keep the changes?",
+    "answer": {
+      "text": "Use `git reset` to move the branch pointer back to the previous commit while leaving the file changes in your working tree.\n\n```bash\n# Undo the most recent commit but keep the changes unstaged\ngit reset HEAD^\n```\n\nIf you prefer the changes to stay staged (so you can amend the commit immediately), use a soft reset:\n\n```bash\ngit reset --soft HEAD^\n```\n\nBoth commands remove the last commit from history but preserve the modifications in your working directory [4][18].",
+      "tools": [
+        "search_pdf",
+        "search_pdf",
+        "search_pdf"
+      ],
+      "sources": [
+        {
+          "number": 4,
+          "kind": "pdf",
+          "text": "ch effectively undoes that commit and leaves the modified files unstaged. Now\nyou can stage and commit files until you have several commits, and run git rebase --continue\nwhen you’re done:\n$ git reset HEAD^\n$ git add README\n$ git commit -m 'Update README formatting'\n$ git add lib/simplegit.rb\n$ git commit -m 'Add blame'\n$ git rebase --continue\nGit applies the last commit (a5f4a0d) in the script, and your history looks like this:\n$ git log -4 --pretty=format:\"%h %s\"\n1c002dd Add cat-file\n9b29157 A",
+          "page": "248",
+          "title": "",
+          "url": ""
+        },
+        {
+          "number": 18,
+          "kind": "pdf",
+          "text": "Figure 145. Soft reset\nNo matter what form of reset with a commit you invoke, this is the first thing it will always try to\ndo. With reset --soft, it will simply stop there.\nNow take a second to look at that diagram and realize what happened: it essentially undid the last\ngit commit command. When you run git commit, Git creates a new commit and moves the branch\nthat HEAD points to up to it. When you reset back to HEAD~ (the parent of HEAD), you are moving\nthe branch back to where it was, without",
+          "page": "261",
+          "title": "",
+          "url": ""
+        }
+      ]
+    }
+  },
+  {
+    "question": "When should I not use rebase?",
+    "answer": {
+      "text": "Do not rebase commits that are already public or that other people may have based work on. Re-basing such commits rewrites history that others rely on, which can cause confusion and frustration for teammates[2]. If a commit has been pushed to a shared repository and others might have built on it, you should avoid rebasing it[5].",
+      "tools": [
+        "search_pdf"
+      ],
+      "sources": [
+        {
+          "number": 2,
+          "kind": "pdf",
+          "text": "Figure 43. Final commit history\nThe Perils of Rebasing\nAhh, but the bliss of rebasing isn’t without its drawbacks, which can be summed up in a single line:\nDo not rebase commits that exist outside your repository and that people may have based\nwork on.\nIf you follow that guideline, you’ll be fine. If you don’t, people will hate you, and you’ll be scorned\nby friends and family.\nWhen you rebase stuff, you’re abandoning existing commits and creating new ones that are similar\nbut different. If you p",
+          "page": "100",
+          "title": "",
+          "url": ""
+        },
+        {
+          "number": 5,
+          "kind": "pdf",
+          "text": "ase config\nvalue with something like git config --global pull.rebase true.\nIf you only ever rebase commits that have never left your own computer, you’ll be just fine. If you\nrebase commits that have been pushed, but that no one else has based commits from, you’ll also be\nfine. If you rebase commits that have already been pushed publicly, and people may have based\nwork on those commits, then you may be in for some frustrating trouble, and the scorn of your\nteammates.\nIf you or a partner does fin",
+          "page": "103",
+          "title": "",
+          "url": ""
+        }
+      ]
+    }
+  },
+  {
+    "question": "How do I run my tests with GitHub Actions?",
+    "answer": {
+      "text": "Not in this PDF. From the web:\n\nCreate a workflow file in your repository (e.g., `.github/workflows/tests.yml`) that tells GitHub what to do when code is pushed or a pull request is opened:\n\n```yaml\nname: Run tests\non:\n  push:\n    branches: [ main ]          # run on pushes to main\n  pull_request:\n    branches: [ main ]          # also run on PRs targeting main\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4          # check out the code\n      - name: Set up <language>\n        uses: actions/setup-<language>@v4   # e.g., setup-python, setup-node\n        with:\n          <language>-version: <version>   # specify version\n      - run: <install-command>            # e.g., pip install -r requirements.txt or npm install\n      - run: <test-command>               # e.g., pytest, npm test\n```\n\nThe workflow checks out the repository, installs the required tools, and runs your test command; the job fails if the test command returns a non-zero exit code, and the results appear on the pull request or commit page. [9][10][11]",
+      "tools": [
+        "search_pdf",
+        "web_lookup"
+      ],
+      "sources": [
+        {
+          "number": 9,
+          "kind": "web",
+          "text": "",
+          "page": "",
+          "title": "Software Testing for Research - Python: Continuous Integration with GitHub Actions",
+          "url": "https://fair2-for-research-software.github.io/python-testing-for-research/instructor/10-CI.html"
+        },
+        {
+          "number": 10,
+          "kind": "web",
+          "text": "",
+          "page": "",
+          "title": "How can I create a GitHub Actions workflow that automatically runs tests whenever I push code to the main branch? · community · Discussion #187903 · GitHub",
+          "url": "https://github.com/orgs/community/discussions/187903"
+        },
+        {
+          "number": 11,
+          "kind": "web",
+          "text": "",
+          "page": "",
+          "title": "How to run tests in GitHub Actions | SpecStory",
+          "url": "https://specstory.com/learning/ci-cd/github-actions-checks"
+        }
+      ]
+    }
+  }
+]
