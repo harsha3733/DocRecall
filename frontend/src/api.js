@@ -72,3 +72,19 @@ export function askQuestion(question, history, documentId, onProgress) {
 export function uploadPdf(file, onProgress) {
   return lastEvent("/documents", { body: file, headers: { "Content-Type": "application/pdf" } }, onProgress);
 }
+
+/** The chat's exchanges, or null when the server no longer has it. */
+export async function loadChat(chat, onAsleep) {
+  await wakeUp(onAsleep);
+  const response = await fetch(`${API_URL}/chat`, { headers: { "Chat-Id": chat.id } }).catch(() => null);
+  if (!response?.ok) throw new Error("Your last chat could not be opened. Refresh the page to try again.");
+  return (await response.json()).exchanges;
+}
+
+export async function saveChat(chat, exchanges) {
+  await wakeUp(() => {});
+  const body = JSON.stringify({ exchanges, document_id: chat.doc.id });
+  const headers = { "Chat-Id": chat.id, "Content-Type": "application/json" };
+  const response = await fetch(`${API_URL}/chat`, { method: "PUT", body, headers });
+  if (!response.ok) throw new Error("Not saved");
+}

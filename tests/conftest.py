@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+os.environ["DATABASE_URL"] = ""  # tests never touch the real database
 os.environ["OPENAI_API_KEY"] = "not a real key"  # chooses OpenAI, whose client is replaced below
 
 from docrecall import embeddings  # noqa: E402

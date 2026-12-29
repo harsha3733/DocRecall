@@ -21,14 +21,17 @@ It searches the PDF first. If the PDF has no answer, it says so, searches the we
 |---|---|---|
 | `docrecall/ingest.py` | Turns a PDF into searchable passages | Done |
 | `book/` | The prepared index of the built-in book, *Pro Git* | Done |
-| `evaluation/` | The test questions and the scoring script | Search score done, answers in part 6 |
+| `evaluation/` | The test questions and the scoring script | Search score done, answers in part 8 |
 | `.github/workflows/` | Runs the tests on every pull request | Done |
 | `docrecall/tools.py` | The calculator and web lookup | Done |
 | `docrecall/agent.py` | The LangGraph agent | Done |
+| `docrecall/models.py` | Picks the AI company by the key that is set, and talks to it | Done |
+| `docrecall/embeddings.py` | Turns text into numbers, with OpenAI or a free local model | Done |
+| `docrecall/storage.py` | Keeps chats and uploaded PDFs in Postgres for 7 days | Done |
 | `docrecall/ask.py` | Ask questions in the terminal | Done |
 | `docrecall/api.py` | The web API (FastAPI) | Done |
-| `render.yaml`, `.python-version` | How Render builds and runs the API and the page | API live, page next |
-| `frontend/` | The web page (React) | Done, not online yet |
+| `render.yaml`, `.python-version` | How Render builds and runs the API and the page | Live |
+| `frontend/` | The web page (React) | Live |
 | `tests/` | Automated tests, one file per module | Every part |
 | `docs/design.md` | What we are building and why | Done |
 | `docs/plan.md` | The build steps | Done |
@@ -37,13 +40,14 @@ It searches the PDF first. If the PDF has no answer, it says so, searches the we
 ## Try it in the terminal
 
 1. Install [uv](https://docs.astral.sh/uv/), then run `uv sync`.
-2. Copy `.env.example` to `.env` and put in your free [Groq](https://console.groq.com) and
-   [Tavily](https://app.tavily.com) keys.
+2. Copy `.env.example` to `.env`. Put in a free [Tavily](https://app.tavily.com) key for web search, and at least one AI key:
+   OpenAI, Claude, Grok or [Groq](https://console.groq.com) (free). The first one with a value is used, in that order.
 3. Run `uv run --env-file .env python -m docrecall.ask`.
 
 ## Run the API
 
 `uv run --env-file .env uvicorn docrecall.api:app --reload`, then open http://localhost:8000/docs to see and try every request.
+Chats survive a refresh only if `DATABASE_URL` in `.env` points to a Postgres database, such as a free one from [Neon](https://neon.com).
 
 ## Run the page
 

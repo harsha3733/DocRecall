@@ -24,6 +24,9 @@ services:
         sync: false
       - key: TAVILY_API_KEY
         sync: false
+      # Where chats and uploaded PDFs are kept (Neon)
+      - key: DATABASE_URL
+        sync: false
       # The only page browsers may call the API from
       - key: PAGE_URL
         value: https://docrecall.onrender.com

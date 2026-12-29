@@ -3,7 +3,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from docrecall import api
+from docrecall import api, storage
 from docrecall.agent import Answer, Source
 from docrecall.models import LimitReached
 from tests.test_ingest import SENTENCE, make_pdf
@@ -142,3 +142,48 @@ def test_one_upload_is_read_at_a_time():
 def test_browsers_accept_only_our_page(origin, allowed):
     response = client.get("/health", headers={"Origin": origin})
     assert response.headers.get("access-control-allow-origin") == allowed
+
+
+CHAT_ID = {"Chat-Id": "00000000-0000-4000-8000-000000000001"}
+SAVED = {"question": "How?", "answer": {"text": "Like this.", "tools": [], "sources": []}, "saved": False}
+
+
+@pytest.fixture
+def kept(monkeypatch):
+    """Replaces the database with two dictionaries."""
+    chats, documents = {}, {}
+    monkeypatch.setattr(storage, "save_chat", lambda chat_id, exchanges, document_id: chats.update({chat_id: exchanges}))
+    monkeypatch.setattr(storage, "load_chat", chats.get)
+    monkeypatch.setattr(storage, "save_document", lambda document_id, doc: documents.update({document_id: doc}))
+    monkeypatch.setattr(storage, "load_document", documents.get)
+
+
+def test_a_saved_chat_can_be_opened_again(kept):
+    assert client.get("/chat", headers=CHAT_ID).json() == {"exchanges": None}
+    assert client.put("/chat", headers=CHAT_ID, json={"exchanges": [SAVED]}).status_code == 204
+    assert client.get("/chat", headers=CHAT_ID).json() == {"exchanges": [SAVED]}
+
+
+@pytest.mark.parametrize("chat, status", [([SAVED] * 11, 422), ([{**SAVED, "question": "x" * 300_000}], 413)])
+def test_a_chat_that_is_too_long_is_not_kept(kept, chat, status):
+    assert client.put("/chat", headers=CHAT_ID, json={"exchanges": chat}).status_code == status
+
+
+def test_an_easily_guessed_chat_id_is_refused(kept):
+    assert client.get("/chat", headers={"Chat-Id": "1"}).status_code == 422
+
+
+def test_an_uploaded_pdf_survives_a_restart(fake_ask, kept):
+    document_id = events(client.post("/documents", content=make_pdf([SENTENCE])))[-1]["document_id"]
+    api.uploads.clear()
+    assert events(post_question(document_id=document_id))[-1]["type"] == "answer"
+    assert "ordinary words" in fake_ask.calls[0][2].chunks[0].text
+
+
+def test_an_upload_works_while_the_database_is_down(fake_ask, monkeypatch):
+    def broken(document_id, doc):
+        raise ConnectionError("secret address")
+
+    monkeypatch.setattr(storage, "save_document", broken)
+    ready = events(client.post("/documents", content=make_pdf([SENTENCE])))[-1]
+    assert events(post_question(document_id=ready["document_id"]))[-1]["type"] == "answer"

@@ -62,19 +62,23 @@ question + recent chat -> [decide] -- can answer --> answer + tool used + source
 
 | Part | Job | Tools |
 |---|---|---|
-| `ingest.py` | PDF to chunks to index; save and load the book's index | pypdf, fastembed, FAISS |
+| `ingest.py` | PDF to chunks to index; save and load the book's index | pypdf, FAISS |
+| `embeddings.py` | Text to numbers | OpenAI, or fastembed |
+| `models.py` | Asks the first AI company whose key is set | OpenAI and Anthropic SDKs |
+| `storage.py` | Keeps chats and uploads for 7 days | Postgres (Neon) |
 | `tools.py` | The three tools as plain functions | FAISS, Tavily |
-| `agent.py` | The LangGraph graph: `decide` and `run_tool` | LangGraph, Groq SDK |
+| `agent.py` | The LangGraph graph: `decide` and `run_tool` | LangGraph |
 | `docrecall/api.py` | The web API: ask a question, upload a PDF | FastAPI |
 | `frontend/` | The page, hosted separately so it opens while the API wakes up | React |
 | `evaluate.py` and `questions.json` | The scores | none extra |
 
 ### Ingest
 - Chunks of 500 characters with 75 overlap (changed from 1,000 and 150 after measuring, see `walkthrough.md`), never crossing a page, so each has exactly one page number.
-- Embeddings: a small English Hugging Face model (`BAAI/bge-small-en-v1.5`) through `fastembed`, no PyTorch.
+- Embeddings: OpenAI `text-embedding-3-small`, shortened to 512 numbers. Without an OpenAI key, a small English Hugging Face
+  model (`BAAI/bge-small-en-v1.5`) through `fastembed`, no PyTorch. The book has one index for each.
 - The book's chunks and index are built once on the owner's machine and committed, with the book's credit and licence
   beside them. The PDF itself is not committed; the README links to it. Our code is MIT.
-- Uploads: at most 10 MB, 20 pages and 80,000 characters (to be confirmed on Render, whose processor is slow), kept in memory only. A PDF with almost no text is refused
+- Uploads: at most 10 MB, 100 pages and 400,000 characters with OpenAI, or 20 pages and 80,000 characters without. The text is kept for 7 days, the PDF file never. A PDF with almost no text is refused
   with "this looks scanned".
 
 ### Agent
