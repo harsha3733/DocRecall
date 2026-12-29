@@ -204,7 +204,11 @@ upload took 2.6 seconds. Render's memory chart was still empty.
 After 15 quiet minutes the server sleeps. Waking and answering took 30 seconds. While it wakes, Render refuses the first
 requests with error 502, so the page checks `/health` until it answers before sending anything (`wakeUp` in `api.js`).
 Only a refusal is shown as "waking up". The first version said so after 1.5 seconds without a reply, and a visitor on a
-slow connection saw it while the server was awake. A check without a reply for 5 seconds is given up and tried again.
+slow connection saw it while the server was awake. A check without a reply for 5 seconds is given up and tried again, and
+the page then says that the server is slow to answer.
+
+Measured again on 29 December: two requests were refused, the next was kept waiting for 43 seconds, and the server was ready
+after 49. So the page now says "up to a minute". An uploaded PDF still opened afterwards.
 
 ### What could be better
 
@@ -329,9 +333,62 @@ never shown again, and the next save deletes it.
 - **FAISS still does the searching.** Postgres can search numbers too (`pgvector`), but one PDF fits in memory, so the
   database only stores.
 - **If the database is down or `DATABASE_URL` is missing**, uploads and questions still work, and the page says the answer
-  could not be saved. The first version answered "saved" without a database, which hid a missing key on Render.
+  could not be saved. Only a PDF that has left the server's memory cannot be opened until the database is back. The first version answered "saved" without a database, which hid a missing key on Render.
 
 ### What could be better
 
 - A chat opens only in the browser that started it. Logins would fix that.
 - Old rows are deleted when somebody saves a chat or PDF, so with no visitors they stay longer, though nobody can open them.
+
+## Part 8: the scores
+
+Code: `evaluation/evaluate.py`. Tests: `tests/test_evaluate.py`. Answers: `evaluation/results.json`.
+
+There are 30 questions with known answers: 20 the book answers, 4 it cannot answer, 3 sums and 3 for the web. Ten more test
+only the search. The script checks three things:
+
+1. **Right page** (`search_score`): is a page that holds the answer among the 8 passages found?
+2. **Right tool** (`right_tools`): were exactly the expected tools used, in the right order?
+3. **Right facts** (`has_facts`): are the expected words in the answer? If the book has no answer, the reply must also say so
+   and name a web page.
+
+| Score | Result | Missed |
+|---|---|---|
+| Right page | 17 of 20, and 9 of 10 | b02, b08, b19 and k03 |
+| Right tool | 27 of 30 | c01, c02, c03 |
+| Right facts | 24 of 24 | none |
+
+**The search missed three questions, yet all three answers were right.** The search score uses the visitor's own words. The
+agent rewrites them first, in the words the book would use, and that finds the page.
+
+**The three misses are the sums.** The agent searched the PDF before calculating. The answers were right, only slower.
+
+### Why these choices
+
+- **Expected words, not a second AI as judge.** Anyone can see why an answer passed. The weakness: it cannot notice a wrong
+  sentence beside the right words, so a person should read the answers too.
+- **The rules were written before the answers were seen**, and nothing was changed afterwards to raise the scores.
+- **Answers are saved as they arrive**, even when another question fails, so a run can continue later without paying twice.
+
+### What could be better
+
+- One run is a small sample. The same questions can score a little differently next time.
+- Tell the agent to skip the PDF for plain sums, then measure with new sums, because these three are now known.
+
+### Protecting a small public server
+
+A second reviewer read the whole project before the release and looked for ways a stranger could break it. Nobody could read
+another visitor's chat, but a few small requests could have blocked the server. Each now has a limit:
+
+| Danger | Limit | Where |
+|---|---|---|
+| A tiny PDF that unpacks into hundreds of megabytes, or takes minutes to read | 10 MB for each part, 100,000 drawing steps a page, 60 seconds, and reading stops at the page that passes the text limit | `UPLOAD_LIMITS`, `read_pages` in `ingest.py` |
+| Huge requests held in memory | 2 MB; 4 uploads arriving at once | `RefuseBigBodies`, `receive_file` in `api.py` |
+| Many questions at once using up every thread | 8 at once | `answering` in `api.py` |
+| A sum whose result has 900,000 digits, sent to a paid model | Results from 10^-30 to 10^30 | `calculate` in `tools.py` |
+| Filling the free database | The newest 1,000 chats and 150 PDFs | `delete_old` in `storage.py` |
+
+An older save that arrives late no longer replaces a newer one (`save_chat`).
+
+**What is still open:** there is no limit per visitor, so one person could use all 8 places. Limits per address or logins
+would fix that.

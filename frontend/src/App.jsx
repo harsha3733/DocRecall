@@ -9,19 +9,20 @@ import { litPages } from "./text";
 
 const BOOK = { id: null, title: "Pro Git", pages: 501 };
 const MAX_QUESTIONS = 10; // the same limit as docrecall/api.py
+const MAX_UPLOAD_MB = 10; // the same limit as docrecall/ingest.py
 const REPLAY_PAUSE = 700; // milliseconds between the steps of a saved run
 
-/** Wakes the free server as soon as the page opens. Waking is true while that takes long enough to mention. */
+/** Wakes the free server as soon as the page opens. Delay says why that takes long, while it does. */
 function useServer() {
-  const [waking, setWaking] = useState(false);
+  const [delay, setDelay] = useState("");
   const [maxPages, setMaxPages] = useState(20); // the lower of the two limits, until the server answers
   useEffect(() => {
-    wakeUp(() => setWaking(true))
+    wakeUp(setDelay)
       .then((health) => health.max_pages && setMaxPages(health.max_pages))
       .catch(() => {}) // asking a question tries again and explains the problem
-      .finally(() => setWaking(false));
+      .finally(() => setDelay(""));
   }, []);
-  return { waking, maxPages };
+  return { delay, maxPages };
 }
 
 /** Calls onFile with a file dropped anywhere on the page. */
@@ -71,7 +72,7 @@ function Reading({ reading }) {
       <div className="huge count" role="progressbar" aria-label={`Reading ${reading.name}`} aria-valuenow={percent}>
         {percent}%
       </div>
-      <p>{reading.type === "waking" ? "Waking up the free server first, about 30 seconds" : `Reading ${reading.name}`}</p>
+      <p>{reading.message ?? `Reading ${reading.name}`}</p>
     </section>
   );
 }
@@ -85,7 +86,7 @@ function Home({ onFile, maxPages }) {
       </h1>
       <p>Get the answer, and the page it came from. If it isn't in there, DocRecall looks on the web and tells you so.</p>
       <UploadButton className="button main" onFile={onFile} />
-      <p className="small">Or drop it anywhere. Up to {maxPages} pages, 10 MB. Its text and your chat are kept for 7 days, and outside AI services read them, so please don't use private files.</p>
+      <p className="small">Or drop it anywhere. Up to {maxPages} pages, {MAX_UPLOAD_MB} MB. Its text and your chat are kept for 7 days, and outside AI services read them, so please don't use private files.</p>
     </section>
   );
 }
@@ -135,7 +136,7 @@ export default function App() {
   const [reading, setReading] = useState(null); // the PDF being uploaded: its name and the newest event about it
   const [pointedPage, setPointedPage] = useState(null); // the page of the source being looked at
   const [error, setError] = useState("");
-  const { waking, maxPages } = useServer();
+  const { delay, maxPages } = useServer();
   const newest = useRef(null);
 
   const doc = chat?.doc;
@@ -151,7 +152,7 @@ export default function App() {
   useEffect(() => {
     const last = recall();
     if (!last) return;
-    loadChat(last, () => {})
+    loadChat(last)
       .then((saved) => {
         if (!saved && last.asked) {
           remember(null);
@@ -186,7 +187,7 @@ export default function App() {
       setExchanges(all);
       saveChat(chat, all)
         .then(() => recall()?.id === chat.id && remember({ ...chat, asked: true }))
-        .catch(() => setError("This answer could not be saved, so a refresh may lose it."));
+        .catch(() => recall()?.id === chat.id && setError("This answer could not be saved, so a refresh may lose it."));
     } catch (problem) {
       setError(problem.message);
       setQuestion(text);
@@ -204,6 +205,10 @@ export default function App() {
 
   async function upload(file) {
     if (!file || busy) return;
+    if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+      setError(`This PDF is larger than ${MAX_UPLOAD_MB} MB.`);
+      return;
+    }
     const { name } = file;
     setReading({ name });
     setError("");
@@ -242,7 +247,7 @@ export default function App() {
         {reading && <Reading reading={reading} />}
         {restoring && (
           <section className="middle">
-            <p role="status">{waking ? "Waking up the free server to open your chat, about 30 seconds" : "Opening your chat"}</p>
+            <p role="status">{delay || "Opening your chat"}</p>
           </section>
         )}
         {!restoring && !reading && !doc && <Home onFile={upload} maxPages={maxPages} />}
@@ -270,7 +275,7 @@ export default function App() {
 
       <div className="bottom">
         {error && <p role="alert">{error}</p>}
-        {doc && waking && !busy && <p role="status">The free server is waking up. This takes about 30 seconds.</p>}
+        {doc && delay && !busy && <p role="status">{delay}</p>}
         {finished && (
           <p>
             That was question {MAX_QUESTIONS}, the limit for one chat.{" "}

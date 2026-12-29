@@ -1,0 +1,483 @@
+[
+  {
+    "id": "b01",
+    "question": "I gave my remote the wrong name. How do I change it?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "Use `git remote rename` to change the remote’s name. [1]\n\nFor example, to rename `old-name` to `new-name`:\n\n```bash\ngit remote rename old-name new-name\n```\n\nThis also updates the names of that remote’s tracking branches. [2]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "54"
+      },
+      {
+        "kind": "pdf",
+        "place": "55"
+      }
+    ]
+  },
+  {
+    "id": "b02",
+    "question": "There's a typo in my last commit message. How can I fix it?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "Run `git commit --amend`, edit the message in the editor, then save and close it. [1]\n\nAmending replaces the commit and changes its SHA-1, so avoid doing this if you’ve already pushed the commit. [4][5]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "243"
+      },
+      {
+        "kind": "pdf",
+        "place": "244"
+      },
+      {
+        "kind": "pdf",
+        "place": "244"
+      }
+    ]
+  },
+  {
+    "id": "b03",
+    "question": "I added a file by mistake before committing. How do I take it out without losing my edits?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "Unstage it with `git reset HEAD <file>`; this keeps your edits in the working tree. [6]\n\nFor example: `git reset HEAD mistake.txt` [6]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "47"
+      }
+    ]
+  },
+  {
+    "id": "b04",
+    "question": "How do I keep log files and build output out of my repository?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "Create a `.gitignore` file with patterns for log files and build output.\n\nFor example:\n\n```gitignore\n*.log\nbuild/\n```\n\n`*.log` ignores files ending in `.log`; `build/` ignores directories named `build`. Add `.gitignore` before you start committing generated files, so they aren’t accidentally added to the repository. [1][2][3]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "32"
+      },
+      {
+        "kind": "pdf",
+        "place": "32"
+      },
+      {
+        "kind": "pdf",
+        "place": "33"
+      }
+    ]
+  },
+  {
+    "id": "b05",
+    "question": "I'm halfway through something and need to switch branches. How do I put my work aside?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "Use `git stash` (or `git stash push`) to save your unfinished work, then switch branches. [6]\n\nYour working directory will be clean, and you can restore the changes later with `git stash apply`. [6]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "231"
+      }
+    ]
+  },
+  {
+    "id": "b06",
+    "question": "How do I remove a branch from the server?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "Use `git push` with the `--delete` option to remove the remote branch. [1]\n\n```bash\ngit push origin --delete <branch-name>\n```\n\nReplace `origin` with the remote name and `<branch-name>` with the branch to delete. [1]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "94"
+      }
+    ]
+  },
+  {
+    "id": "b07",
+    "question": "When is it a bad idea to rebase?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "It’s a bad idea to rebase commits that are public and that other people may have based work on. [2]\n\nRebasing rewrites those commits, so collaborators can run into messy merges when they pull and combine their work. [1] Rebasing commits that haven’t left your computer is generally safe; rebasing pushed commits is risky if others may depend on them. [3]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "100"
+      },
+      {
+        "kind": "pdf",
+        "place": "100"
+      },
+      {
+        "kind": "pdf",
+        "place": "103"
+      }
+    ]
+  },
+  {
+    "id": "b08",
+    "question": "How do I mark a release with a version number and a message?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "Use an annotated tag with `git tag -a <version> -m \"<message>\"` to mark the release. [3]\n\nFor example: `git tag -a v1.4 -m \"my version 1.4\"`. The `-m` option stores the message with the tag. [3]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "56"
+      }
+    ]
+  },
+  {
+    "id": "b09",
+    "question": "Something broke weeks ago. How do I find the exact commit that caused it?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "Use `git bisect` to narrow down the history and identify the first bad commit. [1]\n\nMark a known-bad commit and a known-good commit, then test the commit Git checks out:\n\n```bash\ngit bisect start\ngit bisect bad\ngit bisect good <known-good-commit>\n```\n\nIf the checked-out commit still has the problem, run `git bisect bad`; if not, run `git bisect good`. Repeat until Git reports the first bad commit. [1][2]\n\nIf you have a test script that returns success for good commits and failure for bad ones, you can automate the search with `git bisect run <test-script>`. [6][7]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "297"
+      },
+      {
+        "kind": "pdf",
+        "place": "297"
+      },
+      {
+        "kind": "pdf",
+        "place": "298"
+      },
+      {
+        "kind": "pdf",
+        "place": "298"
+      }
+    ]
+  },
+  {
+    "id": "b10",
+    "question": "How can I see who last changed each line of a file?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "Use `git blame` followed by the file name.\n\nFor example, `git blame Makefile` annotates each line with the commit and committer responsible for it. To show only a range of lines, use `git blame -L 69,82 Makefile`. [2]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "295"
+      }
+    ]
+  },
+  {
+    "id": "b11",
+    "question": "What are the three states a file can be in?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "A file can be **modified**, **staged**, or **committed**. [3]\n\n- **Modified:** Changed but not committed.\n- **Staged:** Marked to go into the next commit.\n- **Committed:** Stored safely in the local database. [3]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "17"
+      }
+    ]
+  },
+  {
+    "id": "b12",
+    "question": "What did the Linux developers use before Git, and in which year did that relationship break down?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "The Linux kernel developers used BitKeeper, and their relationship with its developer broke down in 2005. [2]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "14"
+      }
+    ]
+  },
+  {
+    "id": "b13",
+    "question": "How many characters long is the ID that Git gives a commit?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "A full Git commit ID is 40 characters long.\n\nGit uses a 40-character SHA-1 hash for object IDs. [1]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "16"
+      }
+    ]
+  },
+  {
+    "id": "b14",
+    "question": "What does fast-forward mean when I merge?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "A fast-forward merge moves your branch pointer forward when the branch you’re merging is directly ahead and there’s no divergent work to combine. [1]\n\nGit doesn’t need to create a merge commit for this; it just advances the pointer to the newer commit. [1]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "73"
+      }
+    ]
+  },
+  {
+    "id": "b15",
+    "question": "How do I download a project together with all the submodules in one command?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "Use `git clone --recurse-submodules <repository-url>` to clone the project and initialize its submodules, including nested ones. [4]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "301"
+      }
+    ]
+  },
+  {
+    "id": "b16",
+    "question": "I did a hard reset and lost a commit. Can I get it back?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "Yes—Git may still have the commit in its reflog, so you can create a branch pointing to it. [5]\n\nRun `git reflog` and find the lost commit’s hash, then recover it with `git branch recover-branch <hash>`. [4] If it isn’t in the reflog, try `git fsck --full` and look for a dangling commit; create a branch at its hash. [2][8]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "443"
+      },
+      {
+        "kind": "pdf",
+        "place": "442"
+      },
+      {
+        "kind": "pdf",
+        "place": "442"
+      },
+      {
+        "kind": "pdf",
+        "place": "443"
+      }
+    ]
+  },
+  {
+    "id": "b17",
+    "question": "How do I bring just one commit over from another branch?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "Use `git cherry-pick` with the commit’s ID while on the branch you want to bring it into. [6]\n\n```bash\ngit switch destination-branch\ngit cherry-pick <commit-id>\n```\n\nGit reapplies that commit’s changes as a new commit on your current branch. [3][4]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "489"
+      },
+      {
+        "kind": "pdf",
+        "place": "161"
+      },
+      {
+        "kind": "pdf",
+        "place": "160"
+      }
+    ]
+  },
+  {
+    "id": "b18",
+    "question": "How long does Git remember my password if I use the cache option?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "Git remembers credentials in the cache for 15 minutes by default. [2]\n\nYou can change that duration with the `--timeout <seconds>` option. [1]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "331"
+      },
+      {
+        "kind": "pdf",
+        "place": "330"
+      }
+    ]
+  },
+  {
+    "id": "b19",
+    "question": "Where do I put a script that Git should run before each commit?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "Put the script in `.git/hooks/pre-commit` and make it executable. Git runs the `pre-commit` hook before each commit. [2][4]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "354"
+      },
+      {
+        "kind": "pdf",
+        "place": "355"
+      }
+    ]
+  },
+  {
+    "id": "b20",
+    "question": "Can I make a shorter name for a command I type all the time?",
+    "tools": [
+      "search_pdf"
+    ],
+    "text": "Yes—Git aliases let you give frequently used commands shorter names. [1]\n\nFor example, set up `git ci` as a shortcut for `git commit`:\n\n```bash\ngit config --global alias.ci commit\n```\n\nThen run `git ci` whenever you would normally type `git commit`. [1]",
+    "sources": [
+      {
+        "kind": "pdf",
+        "place": "61"
+      }
+    ]
+  },
+  {
+    "id": "m01",
+    "question": "How do I run my tests automatically with GitHub Actions?",
+    "tools": [
+      "search_pdf",
+      "web_lookup"
+    ],
+    "text": "Not in this PDF. From the web:\n\nCreate a workflow file in `.github/workflows/` that runs your test command on pushes and pull requests.[9]\n\nFor example, for a Node.js project:\n\n```yaml\nname: Run tests\n\non:\n  push:\n    branches: [main]\n  pull_request:\n    branches: [main]\n\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-node@v4\n        with:\n          node-version: 20\n      - run: npm install\n      - run: npm test\n```\n\nCommit and push the file; GitHub Actions will run the workflow for matching events.[9] Replace the setup and test commands with those for your language and project.",
+    "sources": [
+      {
+        "kind": "web",
+        "place": "https://github.com/orgs/community/discussions/187903"
+      }
+    ]
+  },
+  {
+    "id": "m02",
+    "question": "What is GitHub Copilot?",
+    "tools": [
+      "search_pdf",
+      "web_lookup"
+    ],
+    "text": "Not in this PDF. From the web:\n\nGitHub Copilot is an AI-powered coding assistant that suggests code and helps answer coding questions in development tools. [10]\n\nIt can offer completions from a line to a function, using the surrounding code as context. [10]",
+    "sources": [
+      {
+        "kind": "web",
+        "place": "https://aibusinessweekly.net/p/what-is-github-copilot"
+      }
+    ]
+  },
+  {
+    "id": "m03",
+    "question": "How do I turn on Dependabot for my repository?",
+    "tools": [
+      "search_pdf",
+      "web_lookup"
+    ],
+    "text": "Not in this PDF. From the web:\n\nEnable Dependabot from your repository’s **Settings → Advanced Security** page. [11]\n\nOn GitHub, open the repository, select **Settings**, then **Advanced Security** in the sidebar. Under **Dependabot**, click **Enable** for the features you want: alerts, security updates, and version updates. [11]",
+    "sources": [
+      {
+        "kind": "web",
+        "place": "https://help.github.com/en/code-security/tutorials/secure-your-dependencies/dependabot-quickstart"
+      }
+    ]
+  },
+  {
+    "id": "m04",
+    "question": "What are GitHub Codespaces?",
+    "tools": [
+      "search_pdf",
+      "web_lookup"
+    ],
+    "text": "Not in this PDF. From the web:\n\nGitHub Codespaces are cloud-hosted development environments that let you work on a project without setting up the development environment locally. [9]\n\nA Codespace runs on a cloud virtual machine and can be configured through files in the repository, so a team can use a repeatable setup. [9]",
+    "sources": [
+      {
+        "kind": "web",
+        "place": "https://github.com/features/codespaces"
+      }
+    ]
+  },
+  {
+    "id": "c01",
+    "question": "What is 15% of 2480?",
+    "tools": [
+      "search_pdf",
+      "calculator",
+      "calculator"
+    ],
+    "text": "15% of 2480 is 372.",
+    "sources": []
+  },
+  {
+    "id": "c02",
+    "question": "My repository is 40 MB and grows by 12.5 MB a month. How big is it after 18 months?",
+    "tools": [
+      "search_pdf",
+      "calculator"
+    ],
+    "text": "After 18 months, your repository will be 265 MB.\n\nThat’s 40 MB initially plus 12.5 MB × 18 months.",
+    "sources": []
+  },
+  {
+    "id": "c03",
+    "question": "What is (1250 * 3) / 4?",
+    "tools": [
+      "search_pdf",
+      "calculator"
+    ],
+    "text": "(1250 × 3) ÷ 4 = **937.5**.",
+    "sources": []
+  },
+  {
+    "id": "w01",
+    "question": "Search the web: what is the latest version of Git?",
+    "tools": [
+      "web_lookup"
+    ],
+    "text": "The latest Git version is 2.56.1. [1]",
+    "sources": [
+      {
+        "kind": "web",
+        "place": "https://www.versio.io/en/product-release-end-of-life-eol-git-git.html"
+      }
+    ]
+  },
+  {
+    "id": "w02",
+    "question": "What is the weather in Hyderabad today?",
+    "tools": [
+      "web_lookup"
+    ],
+    "text": "Hyderabad is forecast to be sunny with haze today, with a high of 30°C and a low of 18°C. [1]",
+    "sources": [
+      {
+        "kind": "web",
+        "place": "https://www.ndtv.com/weather/hyderabad-weather-forecast-today"
+      }
+    ]
+  },
+  {
+    "id": "w03",
+    "question": "Look online for this week's news about GitHub.",
+    "tools": [
+      "web_lookup"
+    ],
+    "text": "This week’s GitHub news includes new Copilot models and a code-scanning update. [3]\n\nGitHub made Claude Opus 5.6 and Sonnet 5.6 generally available in Copilot, and began a private preview of OpenAI’s GPT-Ada for a limited group of customers. [3] It also added a webhook that notifies users when GitHub finishes processing a code-scanning SARIF upload. [3]",
+    "sources": [
+      {
+        "kind": "web",
+        "place": "https://latest.md/github/2026-12"
+      }
+    ]
+  }
+]

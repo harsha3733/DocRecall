@@ -3,6 +3,8 @@
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 const FINAL_EVENTS = ["answer", "ready"];
 const UNREACHABLE = "Could not reach the server. Check your connection and try again.";
+const WAKING = "The free server is waking up. This can take up to a minute.";
+const SLOW = "The server is slow to answer. Still trying.";
 const RETRY_AFTER = 2000;
 const GIVE_UP_AFTER = 120_000;
 const CHECK_TIMEOUT = 5000;
@@ -18,28 +20,27 @@ async function checkHealth() {
 }
 
 /**
- * Waits until the API answers, and returns what /health says. The free server sleeps after 15 quiet minutes, takes about 30 seconds to wake, and
- * refuses requests until then, so nothing may be sent before this returns. Calls onAsleep at the first refusal only: a slow
- * reply can also be a bad connection.
+ * Waits until the API answers, and returns what /health says. Nothing may be sent before this returns, because the free
+ * server sleeps after 15 quiet minutes and takes up to a minute to wake. It refuses the first requests and keeps later
+ * ones waiting. Calls onDelay with what to tell the visitor: only a refusal proves that the server was asleep.
  */
-export async function wakeUp(onAsleep) {
+export async function wakeUp(onDelay) {
   const started = Date.now();
-  let told = false;
+  let told = "";
   while (true) {
     const { health, refused } = await checkHealth();
     if (health) return health;
     if (!navigator.onLine || Date.now() - started > GIVE_UP_AFTER) throw new Error(UNREACHABLE);
-    if (refused && !told) {
-      onAsleep();
-      told = true;
-    }
+    const message = refused || told === WAKING ? WAKING : SLOW;
+    if (message !== told) onDelay(message);
+    told = message;
     await new Promise((next) => setTimeout(next, RETRY_AFTER));
   }
 }
 
 /** Sends the request, calls onProgress for each event on the way, and returns the last event. */
 async function lastEvent(path, options, onProgress) {
-  await wakeUp(() => onProgress({ type: "waking" }));
+  await wakeUp((message) => onProgress({ type: "delay", message }));
   let response;
   try {
     response = await fetch(API_URL + path, { method: "POST", ...options });
@@ -76,8 +77,8 @@ export function uploadPdf(file, onProgress) {
 }
 
 /** The chat's exchanges, or null when the server no longer has it. */
-export async function loadChat(chat, onAsleep) {
-  await wakeUp(onAsleep);
+export async function loadChat(chat) {
+  await wakeUp(() => {}); // the page shows the delay already, see useServer in App.jsx
   const response = await fetch(`${API_URL}/chat`, { headers: { "Chat-Id": chat.id } }).catch(() => null);
   if (!response?.ok) throw new Error("Your last chat could not be opened. Refresh the page to try again.");
   return (await response.json()).exchanges;
