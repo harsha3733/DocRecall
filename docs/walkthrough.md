@@ -203,6 +203,8 @@ upload took 2.6 seconds. Render's memory chart was still empty.
 
 After 15 quiet minutes the server sleeps. Waking and answering took 30 seconds. While it wakes, Render refuses the first
 requests with error 502, so the page checks `/health` until it answers before sending anything (`wakeUp` in `api.js`).
+Only a refusal is shown as "waking up". The first version said so after 1.5 seconds without a reply, and a visitor on a
+slow connection saw it while the server was awake. A check without a reply for 5 seconds is given up and tried again.
 
 ### What could be better
 
@@ -243,6 +245,9 @@ Pointing at a source number opens its card and lights its page. The three moods 
 
 **The main point comes first.** The agent's instructions ask for one short sentence first, then the details. `splitAnswer`
 shows that sentence large. If the first paragraph is long, a list or code, it stays at normal size.
+
+**Sources are named once.** Two passages can come from one page. The line under the answer names that page once, and each
+number in the answer still opens its own passage.
 
 **What keeps it safe.** Text from PDFs, the web and the model is never run as HTML. Links written by the model stay
 plain text; only links from Tavily's results work, and only `http` and `https` ones. Pictures are not loaded.
@@ -308,6 +313,12 @@ Code: `docrecall/storage.py`, `frontend/src/remembered.js`. Tests: `tests/test_s
 4. An uploaded PDF is saved too: its passages and their numbers, not the file. If the server has restarted, the first
    question loads it again (`find_upload`).
 
+### Measured on Render's free plan, 29 Dec 2026, one run each
+
+A 100-page upload took 13.9 seconds and a question about it 5.5 seconds. A chat came back after a refresh.
+
+### What is stored
+
 Two tables, `documents` and `chats`, are created on first use. Each row has `last_used`. After 7 days without a question a row is
 never shown again, and the next save deletes it.
 
@@ -317,7 +328,8 @@ never shown again, and the next save deletes it.
 - **Postgres on Neon** does not expire on the free plan, and is in Singapore like our server.
 - **FAISS still does the searching.** Postgres can search numbers too (`pgvector`), but one PDF fits in memory, so the
   database only stores.
-- **If the database is down**, uploads and questions still work, and the page says the answer could not be saved.
+- **If the database is down or `DATABASE_URL` is missing**, uploads and questions still work, and the page says the answer
+  could not be saved. The first version answered "saved" without a database, which hid a missing key on Render.
 
 ### What could be better
 

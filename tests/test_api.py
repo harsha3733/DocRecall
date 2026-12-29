@@ -152,6 +152,7 @@ SAVED = {"question": "How?", "answer": {"text": "Like this.", "tools": [], "sour
 def kept(monkeypatch):
     """Replaces the database with two dictionaries."""
     chats, documents = {}, {}
+    monkeypatch.setattr(storage, "enabled", lambda: True)
     monkeypatch.setattr(storage, "save_chat", lambda chat_id, exchanges, document_id: chats.update({chat_id: exchanges}))
     monkeypatch.setattr(storage, "load_chat", chats.get)
     monkeypatch.setattr(storage, "save_document", lambda document_id, doc: documents.update({document_id: doc}))
@@ -167,6 +168,10 @@ def test_a_saved_chat_can_be_opened_again(kept):
 @pytest.mark.parametrize("chat, status", [([SAVED] * 11, 422), ([{**SAVED, "question": "x" * 300_000}], 413)])
 def test_a_chat_that_is_too_long_is_not_kept(kept, chat, status):
     assert client.put("/chat", headers=CHAT_ID, json={"exchanges": chat}).status_code == status
+
+
+def test_without_a_database_a_chat_is_not_reported_as_saved():
+    assert client.put("/chat", headers=CHAT_ID, json={"exchanges": [SAVED]}).status_code == 503
 
 
 def test_an_easily_guessed_chat_id_is_refused(kept):
