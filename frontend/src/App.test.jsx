@@ -278,8 +278,36 @@ test("the tenth question is the last, and a new chat starts again", async () => 
   expect(screen.queryByRole("button", { name: "Page 54" })).toBeNull();
 });
 
+test("a slow connection is not called a sleeping server", async () => {
+  replies["/health"] = () => new Promise((reply) => setTimeout(() => reply(new Response("{}")), 2500));
+  await openDemo();
+  await new Promise((next) => setTimeout(next, 2000));
+  expect(screen.queryByText(/server is waking up/)).toBeNull();
+});
+
+test("a check that gets stuck is tried again, and the question is still answered", async () => {
+  await openDemo();
+  let stuck = 1;
+  replies["/health"] = ({ signal }) =>
+    stuck-- > 0
+      ? new Promise((_, fail) => signal.addEventListener("abort", () => fail(signal.reason)))
+      : new Response("{}");
+  await ask("How?");
+  expect(await screen.findByRole("button", { name: "Page 54" }, { timeout: 9000 })).toBeTruthy();
+  expect(screen.queryByText(/Waking it up/)).toBeNull();
+}, 12000);
+
+test("a page that gave two passages is named once", async () => {
+  const [source] = PDF_ANSWER.sources;
+  replies["/ask"] = () => stream({ ...PDF_ANSWER, text: "Rename it [1][2].", sources: [source, { ...source, number: 2, text: "More." }] });
+  await openDemo();
+  await ask("How?");
+  await findAnswer(); // fails when there are two
+  expect(screen.getByRole("button", { name: "Source 2" })).toBeTruthy();
+});
+
 test("says so when the server is waking up", async () => {
-  replies["/health"] = () => new Promise(() => {});
+  replies["/health"] = () => refuse(502, "asleep");
   await openDemo();
   expect(await screen.findByText(/server is waking up/, {}, { timeout: 3000 })).toBeTruthy();
 });

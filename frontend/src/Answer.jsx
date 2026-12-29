@@ -124,7 +124,9 @@ function useSourceCard(onPoint) {
 }
 
 function From({ answer, handlers }) {
-  const { sources, tools } = answer;
+  const { tools } = answer;
+  // Two passages can come from one page. Name it once: the numbers in the answer open each passage
+  const sources = answer.sources.filter((s, i, all) => s.kind !== "pdf" || all.findIndex((other) => other.page === s.page) === i);
   if (!sources.length) return tools.includes("calculator") ? "Worked out with the calculator" : "No source to show for this answer";
   return sources.map((source, i) => (
     <Fragment key={source.number}>

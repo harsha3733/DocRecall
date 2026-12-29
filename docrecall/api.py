@@ -175,6 +175,8 @@ def open_chat(chat_id: ChatId) -> dict:
 
 @app.put("/chat", status_code=204)
 def save_chat(chat_id: ChatId, chat: Chat) -> None:
+    if not storage.enabled():
+        raise HTTPException(503, "Chats are not kept, because no database is set up.")
     if len(chat.model_dump_json()) > MAX_CHAT_LENGTH:
         raise HTTPException(413, "This chat is too long to keep.")
     storage.save_chat(str(chat_id), chat.model_dump()["exchanges"], chat.document_id)
