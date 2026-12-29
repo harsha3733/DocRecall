@@ -31,14 +31,14 @@ function describeFound({ tool, places }) {
 /** What the agent is doing, in plain words. Every line is a real event sent by docrecall/agent.py. */
 export default function Steps({ events, title }) {
   // A wait matters only while it lasts
-  const isWait = (event) => event.type === "waiting" || event.type === "waking";
+  const isWait = (event) => event.type === "waiting" || event.type === "delay";
   const shown = events.filter((event, i) => !isWait(event) || i === events.length - 1);
   return (
     <ol className="steps" role="list" aria-live="polite">
       <li>Reading your question</li>
       {shown.map((event, i) => (
         <li key={i}>
-          {event.type === "waking" && "The free server was asleep. Waking it up, about 30 seconds"}
+          {event.type === "delay" && event.message}
           {event.type === "waiting" && <Countdown key={events.length} from={event.seconds} />}
           {event.type === "tool" && describeTool(event, shown.slice(0, i), title)}
           {event.type === "found" && describeFound(event)}

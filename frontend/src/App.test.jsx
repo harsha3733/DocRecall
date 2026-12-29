@@ -254,6 +254,15 @@ test("a new PDF clears the chat and is used for the next question", async () => 
   expect(JSON.parse(sent.at(-1).body)).toMatchObject({ history: [], document_id: "abc" });
 });
 
+test("a PDF over 10 MB is refused before it is sent", async () => {
+  render(<App />);
+  const file = new File(["x"], "big.pdf", { type: "application/pdf" });
+  Object.defineProperty(file, "size", { value: 10 * 1024 * 1024 + 1 });
+  await userEvent.upload(screen.getByLabelText("Upload a PDF"), file);
+  expect((await screen.findByRole("alert")).textContent).toMatch(/larger than 10 MB/);
+  expect(sent).toEqual([]);
+});
+
 test("a refused PDF is explained and the chat stays", async () => {
   replies["/documents"] = () => stream({ type: "error", message: "This PDF looks scanned" });
   await openDemo();
@@ -293,8 +302,8 @@ test("a check that gets stuck is tried again, and the question is still answered
       ? new Promise((_, fail) => signal.addEventListener("abort", () => fail(signal.reason)))
       : new Response("{}");
   await ask("How?");
-  expect(await screen.findByRole("button", { name: "Page 54" }, { timeout: 9000 })).toBeTruthy();
-  expect(screen.queryByText(/Waking it up/)).toBeNull();
+  expect(await screen.findByText(/slow to answer/, {}, { timeout: 6000 })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Page 54" }, { timeout: 3500 })).toBeTruthy();
 }, 12000);
 
 test("a page that gave two passages is named once", async () => {
@@ -318,7 +327,7 @@ test("a question asked while the server sleeps wakes it first, then is answered"
   replies["/health"] = () => (refusals-- > 0 ? refuse(502, "asleep") : new Response("{}"));
   await ask("How?");
   expect(sent).toEqual([]);
-  expect(await screen.findByText(/Waking it up/, {}, { timeout: 2500 })).toBeTruthy();
+  expect(await screen.findByText(/server is waking up/, {}, { timeout: 2500 })).toBeTruthy();
   expect(await screen.findByRole("button", { name: "Page 54" }, { timeout: 3500 })).toBeTruthy();
   expect(sent).toHaveLength(1);
 }, 10000);

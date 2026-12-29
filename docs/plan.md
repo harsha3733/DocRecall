@@ -149,13 +149,14 @@
 - [x] **Step 1:** `storage.py` keeps chats and uploads in Postgres for 7 days. Tests on a real Postgres.
 - [x] **Step 2:** The page remembers its chat id and opens the chat again.
 - [x] **Step 3:** Try it with Neon on the laptop.
-- [ ] **Step 4:** Try it on Render.
+- [x] **Step 4:** Try it on Render.
 
 ### Task 8: Scores, README, release
 
 **Files:** Modify `evaluation/evaluate.py`, `tests/test_evaluate.py`; create `README.md`, `evaluation/results.json`
 
-- [ ] **Step 1:** Failing test: `evaluation/evaluate.py` skips ids already in `evaluation/results.json`, and scores tool choice and facts as the design says. Implement. Pass.
-- [ ] **Step 2:** Run all 30, resuming the next day if the limit is reached. The owner reads every answer.
-- [ ] **Step 3:** README: demo link and clip, flow diagram, how to run, the three real scores with date and model, limits, book credit and licence split, "what I'd do differently".
+- [x] **Step 1:** Failing test: `evaluation/evaluate.py` skips ids already in `evaluation/results.json`, and scores tool choice and facts as the design says. Implement. Pass.
+- [x] **Step 2:** Run all 30, resuming the next day if the limit is reached.
+- [ ] **Step 2b:** The owner reads every answer.
+- [ ] **Step 3:** (all but the clip is done) README: demo link and clip, flow diagram, how to run, the three real scores with date and model, limits, book credit and licence split, "what I'd do differently".
 - [ ] **Step 4:** With the owner's yes: push, deploy, repeat Task 5 Step 4 on the live site.

@@ -33,6 +33,10 @@ CREATE TABLE IF NOT EXISTS chats (
 """
 
 
+# So that nobody can fill the free database, which holds 1 GB. A big PDF takes about 3 MB, a long chat 0.3 MB.
+NEWEST_KEPT = {"chats": 1000, "documents": 150}
+
+
 def enabled() -> bool:
     return bool(os.environ.get("DATABASE_URL", "").strip())
 
@@ -55,8 +59,9 @@ def open_database() -> psycopg.Connection:
 
 
 def delete_old(db: psycopg.Connection) -> None:
-    db.execute("DELETE FROM chats WHERE last_used < now() - interval '7 days'")
-    db.execute("DELETE FROM documents WHERE last_used < now() - interval '7 days'")
+    for table, newest in NEWEST_KEPT.items():
+        db.execute(f"DELETE FROM {table} WHERE last_used < now() - interval '7 days'")
+        db.execute(f"DELETE FROM {table} WHERE id IN (SELECT id FROM {table} ORDER BY last_used DESC OFFSET %s)", (newest,))
 
 
 def save_document(document_id: str, doc: Document) -> None:
@@ -95,7 +100,9 @@ def save_chat(chat_id: str, exchanges: list[dict], document_id: str | None) -> N
     with open_database() as db:
         db.execute(
             "INSERT INTO chats (id, exchanges) VALUES (%s, %s)"
-            " ON CONFLICT (id) DO UPDATE SET exchanges = excluded.exchanges, last_used = now()",
+            " ON CONFLICT (id) DO UPDATE SET exchanges = excluded.exchanges, last_used = now()"
+            # An older save can arrive late. It has fewer answers, and must not replace a newer one
+            " WHERE json_array_length(excluded.exchanges) >= json_array_length(chats.exchanges)",
             (chat_id, Json(exchanges)),
         )
         db.execute("UPDATE documents SET last_used = now() WHERE id = %s", (document_id,))

@@ -55,8 +55,8 @@ def calculate(expression: str) -> str:
         result = work_out(ast.parse(expression.replace(",", "").strip(), mode="eval").body)
     except (SyntaxError, ArithmeticError) as error:
         raise ValueError("This sum cannot be worked out.") from error
-    if abs(result) > MAX_RESULT:
-        raise ValueError("The result is too large.")
+    if abs(result) > MAX_RESULT or 0 < abs(result) < 1 / MAX_RESULT:  # written out, either would be very long
+        raise ValueError("The result is too large or too small.")
     return format(result.normalize(), "f")
 
 

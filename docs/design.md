@@ -2,6 +2,10 @@
 
 Status: approved by the owner on 28 Dec 2026, with automatic web search when the PDF has no answer.
 
+**Changed since, on 29 Dec 2026, by the owner:** OpenAI writes the answers instead of Groq, and is paid. The first AI key with
+a value decides: OpenAI, Claude, Grok, then Groq. Chats and the text of uploaded PDFs are kept for 7 days in Postgres on Neon.
+Where the plan below says Groq, it describes the first version.
+
 ## Why
 
 The result must be a link anyone can open and trust within a minute, and code the owner can
@@ -18,8 +22,7 @@ explain step by step in an interview.
 
 ## Not included
 
-Logins, saved uploads or chats, several PDFs at once, scanned PDFs (no text recognition), paid services,
-automatic switching to a second model.
+Logins, several PDFs at once, scanned PDFs (no text recognition), automatic switching to a second model when one fails.
 
 It fails even if it technically works when: scores are quoted that were not measured, a visitor meets a raw error,
 an answer cites a passage that was not retrieved, or the owner cannot explain a part of the code.
@@ -27,7 +30,7 @@ an answer cites a passage that was not retrieved, or the owner cannot explain a 
 ## Decided by the owner
 
 - Python and LangGraph, no LangChain code (LangGraph installs `langchain-core` underneath; that is fine).
-- Groq as the model service. *Pro Git* as the built-in book.
+- Groq as the model service (changed since, see the top). *Pro Git* as the built-in book.
 - Architecture first, then code.
 
 ## Approaches considered for the agent
@@ -130,7 +133,7 @@ The sketch above was the first idea. After the owner's review the page became on
   load may take a moment.
 
 ### Keys
-`GROQ_API_KEY` and `TAVILY_API_KEY` live in `.env` on our machine, ignored by git, and in Render's settings when online. Only the API sees them, never the page.
+The AI keys, `TAVILY_API_KEY` and `DATABASE_URL` live in `.env` on our machine, ignored by git, and in Render's settings when online. Only the API sees them, never the page.
 
 ## Scores
 
