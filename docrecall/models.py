@@ -9,11 +9,14 @@ import os
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
-import anthropic
 import openai
 
 from docrecall.tools import TOOLS
+
+if TYPE_CHECKING:
+    import anthropic
 
 MAX_WAIT_SECONDS = 60
 A_DAY = 86_400
@@ -58,13 +61,13 @@ class BadToolCall(Exception):
     """The company refused a tool call the model wrote, because it did not match the tool's description."""
 
 
-def wait_out_limits(send: Callable, on_wait: Callable[[int], None], sleep: Callable[[int], None]):
-    """Calls send until it works. Waits out short limits, up to a minute in all."""
+def wait_out_limits(send: Callable, busy: type[Exception], on_wait: Callable[[int], None], sleep: Callable[[int], None]):
+    """Calls send until it works. Waits out short limits, up to a minute in all. Busy is the error that reports a limit."""
     waited = 0
     while True:
         try:
             return send()
-        except (openai.RateLimitError, anthropic.RateLimitError) as error:
+        except busy as error:
             seconds = math.ceil(float(error.response.headers.get("retry-after", MAX_WAIT_SECONDS)))
             if "insufficient_quota" in str(error.body):
                 seconds = A_DAY
@@ -88,7 +91,7 @@ def call_openai_style(
     if allow_tools:
         request["tools"] = TOOLS
     try:
-        reply = wait_out_limits(lambda: client.chat.completions.create(**request), on_wait, sleep)
+        reply = wait_out_limits(lambda: client.chat.completions.create(**request), openai.RateLimitError, on_wait, sleep)
     except openai.BadRequestError as error:
         if "tool_use_failed" in str(error.body):
             raise BadToolCall from error
@@ -115,9 +118,11 @@ def call_claude(
     messages: list[dict],
     allow_tools: bool,
     on_wait: Callable[[int], None],
-    client: anthropic.Anthropic | None = None,
+    client: "anthropic.Anthropic | None" = None,
     sleep: Callable[[int], None] = time.sleep,
 ) -> dict:
+    import anthropic  # here, because loading it slows the start of a small server
+
     client = client or anthropic.Anthropic(api_key=os.environ[chosen.key].strip(), max_retries=0, timeout=60)
     instructions, *chat = messages
     request = {
@@ -129,7 +134,7 @@ def call_claude(
         "tool_choice": {"type": "auto", "disable_parallel_tool_use": True} if allow_tools else {"type": "none"},
         "output_config": {"effort": "low"},  # short answers from given passages need little thought
     }
-    reply = wait_out_limits(lambda: client.messages.create(**request), on_wait, sleep)
+    reply = wait_out_limits(lambda: client.messages.create(**request), anthropic.RateLimitError, on_wait, sleep)
     if reply.stop_reason == "refusal":
         return {"role": "assistant", "content": "The AI model can't help with that question."}
     text = "".join(block.text for block in reply.content if block.type == "text")

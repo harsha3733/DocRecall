@@ -1,5 +1,6 @@
 import json
 
+import anthropic
 import httpx
 import openai
 import pytest
@@ -127,3 +128,10 @@ def test_claude_uses_a_tool_then_answers():
 def test_claude_declining_is_said_plainly():
     client = FakeClient(claude_reply(stop_reason="refusal"))
     assert "can't help" in call_claude(CLAUDE, QUESTION, True, lambda s: None, client=client)["content"]
+
+
+def test_claude_limits_are_waited_out_too():
+    waits = []
+    client = FakeClient(error(anthropic.RateLimitError, 429, {"retry-after": "3"}), claude_reply({"type": "text", "text": "Hi"}))
+    assert call_claude(CLAUDE, QUESTION, True, waits.append, client=client, sleep=waits.append)["content"] == "Hi"
+    assert waits == [3, 3]

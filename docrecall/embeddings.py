@@ -8,10 +8,13 @@ import os
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from functools import cache
+from typing import TYPE_CHECKING
 
 import numpy as np
-from fastembed import TextEmbedding
 from openai import OpenAI
+
+if TYPE_CHECKING:
+    from fastembed import TextEmbedding
 
 PASSAGES_PER_REQUEST = 100
 OPENAI_LENGTH = 512  # a third of the full length, so the book's index stays small
@@ -33,7 +36,9 @@ def openai_embed(texts: list[str]) -> Iterator[np.ndarray]:
 
 
 @cache
-def local_model() -> TextEmbedding:
+def local_model() -> "TextEmbedding":
+    from fastembed import TextEmbedding  # here, because loading it slows the start of a small server
+
     return TextEmbedding("BAAI/bge-small-en-v1.5")
 
 
