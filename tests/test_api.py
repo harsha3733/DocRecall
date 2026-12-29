@@ -192,3 +192,42 @@ def test_an_upload_works_while_the_database_is_down(fake_ask, monkeypatch):
     monkeypatch.setattr(storage, "save_document", broken)
     ready = events(client.post("/documents", content=make_pdf([SENTENCE])))[-1]
     assert events(post_question(document_id=ready["document_id"]))[-1]["type"] == "answer"
+
+
+def test_a_body_that_is_too_big_is_refused_before_it_is_read(fake_ask):
+    refused = client.post("/ask", content=b"x" * 2_000_001, headers={"Origin": PAGE})
+    assert refused.status_code == 413
+    assert refused.headers["access-control-allow-origin"] == PAGE  # or the page could not read the reason
+    assert client.post("/ask", content=(b"x" * 1_000_000 for _ in range(3))).status_code == 413  # does not say how long it is
+    assert client.post("/ask", content=iter([b'{"question":', b'"How?"}']), headers={"Content-Type": "application/json"}).status_code == 200
+
+
+def test_too_many_questions_at_once_are_refused(fake_ask):
+    for _ in range(api.QUESTIONS_AT_ONCE):
+        api.answering.acquire()
+    try:
+        assert post_question().status_code == 503
+    finally:
+        api.answering.release(api.QUESTIONS_AT_ONCE)
+    for _ in range(api.QUESTIONS_AT_ONCE + 1):  # each one frees its place, also when it fails
+        fake_ask.result = RuntimeError("no")
+        assert events(post_question())[-1]["type"] == "error"
+
+
+def test_only_a_few_uploads_are_received_at_once():
+    for _ in range(api.UPLOADS_AT_ONCE):
+        api.receiving.acquire()
+    try:
+        assert client.post("/documents", content=make_pdf([SENTENCE])).status_code == 503
+    finally:
+        api.receiving.release(api.UPLOADS_AT_ONCE)
+
+
+def test_a_pdf_that_cannot_be_loaded_now_is_explained(fake_ask, monkeypatch):
+    def down(document_id):
+        raise ConnectionError("secret address")
+
+    monkeypatch.setattr(storage, "load_document", down)
+    response = post_question(document_id="d1")
+    assert response.status_code == 503
+    assert "try again" in response.json()["detail"]

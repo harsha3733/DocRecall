@@ -13,7 +13,7 @@ def test_calculate(expression, result):
 
 @pytest.mark.parametrize(
     "expression",
-    ["__import__('os')", "9**9**9", "1/0", "'a'*9", "(" * 10_000 + "1" + ")" * 10_000, "", "2 +", "True + 1", "10**99 * 10**99", "0**-1"],
+    ["__import__('os')", "9**9**9", "1/0", "'a'*9", "(" * 10_000 + "1" + ")" * 10_000, "", "2 +", "True + 1", "10**99 * 10**99", "0**-1", "((10**-100)**100)**90"],
 )
 def test_calculate_refuses(expression):
     with pytest.raises(ValueError):

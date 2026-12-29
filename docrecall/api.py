@@ -3,6 +3,7 @@
 Reading a PDF or answering can take a while, so both reply with events: lines of JSON sent as they happen.
 """
 
+import asyncio
 import json
 import logging
 import os
@@ -16,7 +17,7 @@ from typing import Annotated
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from docrecall import storage
@@ -31,7 +32,41 @@ MAX_EARLIER_ANSWER_LENGTH = 2000
 UPLOADS_IN_MEMORY = 10
 MAX_CHAT_LENGTH = 300_000  # characters of JSON, sources included
 
+MAX_BODY = 2_000_000  # bytes, for everything except a PDF
+UPLOAD_SECONDS = 120
+QUESTIONS_AT_ONCE = 8  # each one holds one of the server's 40 threads until it is answered
+UPLOADS_AT_ONCE = 4  # each one holds up to 10 MB of memory while it arrives
+
 app = FastAPI(title="DocRecall")
+
+
+class RefuseBigBodies:
+    """FastAPI would read a body of any size into memory. This reads it first, and stops when it gets too big."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["path"] == "/documents":  # receive_file has its own limit
+            return await self.app(scope, receive, send)
+        body, more = b"", True
+        while more:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            body += message.get("body", b"")
+            more = message.get("more_body", False)
+            if len(body) > MAX_BODY:
+                return await JSONResponse({"detail": "This request is too big."}, 413)(scope, receive, send)
+        whole = [{"type": "http.request", "body": body}]
+
+        async def receive_again():
+            return whole.pop() if whole else await receive()
+
+        await self.app(scope, receive_again, send)
+
+
+app.add_middleware(RefuseBigBodies)
 # Browsers let only this page read our replies. Programs that are not browsers ignore this.
 app.add_middleware(
     CORSMiddleware,
@@ -46,6 +81,8 @@ if embedder() is LOCAL:
 
 uploads: dict[str, Document] = {}  # the newest ones, oldest first. The database has the others.
 reading = threading.Lock()  # held while a PDF is read
+receiving = threading.BoundedSemaphore(UPLOADS_AT_ONCE)
+answering = threading.BoundedSemaphore(QUESTIONS_AT_ONCE)
 
 
 class Exchange(BaseModel):
@@ -116,7 +153,7 @@ def stream_events(work: Callable[[Callable[[dict], None]], dict]) -> StreamingRe
 
 
 @app.get("/health")
-def health() -> dict:
+async def health() -> dict:
     return {"status": "ok", "max_pages": embedder().max_pages}
 
 
@@ -124,31 +161,54 @@ def health() -> dict:
 def ask_question(body: Question) -> StreamingResponse:
     if len(body.history) >= MAX_QUESTIONS:
         raise HTTPException(429, f"You have asked {MAX_QUESTIONS} questions, the limit for one chat.")
-    doc = find_upload(body.document_id) if body.document_id else BOOK
+    try:
+        doc = find_upload(body.document_id) if body.document_id else BOOK
+    except Exception as error:
+        logging.exception("Could not load the PDF")
+        raise HTTPException(503, "Your PDF could not be opened right now. Please try again in a minute.") from error
     if doc is None:
         raise HTTPException(404, "Your PDF is no longer kept here. Please upload it again.")
     history = [(e.question[:MAX_QUESTION_LENGTH], e.answer[:MAX_EARLIER_ANSWER_LENGTH]) for e in body.history]
 
+    if not answering.acquire(blocking=False):
+        raise HTTPException(503, "Many people are asking right now. Please try again in a minute.")
+
     def work(send: Callable[[dict], None]) -> dict:
-        answer = ask(body.question, history, doc, on_event=send)
-        return {"type": "answer", **asdict(answer)}
+        try:
+            answer = ask(body.question, history, doc, on_event=send)
+            return {"type": "answer", **asdict(answer)}
+        finally:
+            answering.release()
 
     return stream_events(work)
 
 
+async def receive_file(request: Request) -> bytes:
+    if not receiving.acquire(blocking=False):
+        raise HTTPException(503, "Many PDFs are arriving right now. Please try again in a minute.")
+    try:
+        data = bytearray()
+        async with asyncio.timeout(UPLOAD_SECONDS):
+            async for part in request.stream():
+                data += part
+                if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
+                    raise HTTPException(413, f"This PDF is larger than {MAX_UPLOAD_MB} MB.")
+        return bytes(data)
+    except TimeoutError as error:
+        raise HTTPException(408, "The upload took too long. Please try again.") from error
+    finally:
+        receiving.release()
+
+
 @app.post("/documents")
 async def upload_document(request: Request) -> StreamingResponse:
-    data = bytearray()
-    async for part in request.stream():
-        data += part
-        if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
-            raise HTTPException(413, f"This PDF is larger than {MAX_UPLOAD_MB} MB.")
+    data = await receive_file(request)
     if not reading.acquire(blocking=False):
         raise HTTPException(503, "Another PDF is being read. Please try again in a minute.")
 
     def work(send: Callable[[dict], None]) -> dict:
         try:
-            pages = check_upload(bytes(data))
+            pages = check_upload(data)
             doc = build_document(
                 "uploaded by the user",
                 pages,

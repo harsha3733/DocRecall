@@ -69,6 +69,24 @@ def test_everything_is_gone_after_seven_days(database):
 
 
 @needs_database
+def test_a_late_older_save_does_not_replace_a_newer_one(database):
+    storage.save_chat(CHAT, EXCHANGES * 2, None)
+    storage.save_chat(CHAT, EXCHANGES, None)
+    assert len(storage.load_chat(CHAT)) == 2
+
+
+@needs_database
+def test_only_the_newest_rows_are_kept(database, monkeypatch):
+    monkeypatch.setattr(storage, "NEWEST_KEPT", {"chats": 2, "documents": 1})
+    for n in (1, 2, 3):
+        storage.save_document(f"d{n}", document())
+        storage.save_chat(str(uuid.UUID(int=n)), EXCHANGES, None)
+    assert [storage.load_chat(str(uuid.UUID(int=n))) for n in (1, 2, 3)] == [None, EXCHANGES, EXCHANGES]
+    assert storage.load_document("d1") is None and storage.load_document("d2") is None
+    assert storage.load_document("d3") is not None
+
+
+@needs_database
 def test_asking_again_keeps_the_pdf_for_longer(database):
     storage.save_document("d1", document())
     make_older(days=6)

@@ -2,12 +2,13 @@
 
 import io
 import json
+import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import faiss
-from pypdf import PdfReader
+from pypdf import PdfReader, apply_configuration
 
 from docrecall.embeddings import embedder
 
@@ -16,6 +17,16 @@ CHUNK_OVERLAP = 75
 PASSAGES_PER_SEARCH = 8
 MAX_UPLOAD_MB = 10
 MIN_CHARACTERS_PER_PAGE = 50
+MAX_READING_SECONDS = 60
+# A tiny file can unpack into more memory than Render's server has, so an upload gets lower limits than pypdf's own.
+# Bytes for each part of the PDF, and drawing steps for each page
+UPLOAD_LIMITS = {
+    "zlib_maximum_output_length": 10_000_000,
+    "lzw_maximum_output_length": 10_000_000,
+    "run_length_maximum_output_length": 10_000_000,
+    "array_based_stream_maximum_output_length": 10_000_000,
+    "stream_parsing_work_maximum_count": 100_000,
+}
 
 
 class PdfError(ValueError):
@@ -46,13 +57,22 @@ def open_pdf(data: bytes) -> PdfReader:
     return reader
 
 
-def read_pages(data: bytes, max_pages: int | None = None) -> list[tuple[str, str]]:
-    """Returns (printed page number, text) for every page."""
+def read_pages(data: bytes, max_pages: int | None = None, max_characters: int | None = None) -> list[tuple[str, str]]:
+    """Returns (printed page number, text) for every page. Stops as soon as a limit is passed, if there are limits."""
     reader = open_pdf(data)
+    pages, characters, started = [], 0, time.monotonic()
     try:
         if max_pages and len(reader.pages) > max_pages:
             raise PdfError(f"This PDF has more than {max_pages} pages.")
-        return [(label, page.extract_text()) for label, page in zip(reader.page_labels, reader.pages)]
+        for label, page in zip(reader.page_labels, reader.pages):
+            text = page.extract_text()
+            pages.append((label, text))
+            characters += len(text.strip())
+            if max_characters and characters > max_characters:  # a few pages can hold a whole book's text
+                raise PdfError("This PDF has too much text for this free demo.")
+            if max_pages and time.monotonic() - started > MAX_READING_SECONDS:
+                raise PdfError("This PDF takes too long to read. Please try a simpler one.")
+        return pages
     except PdfError:
         raise
     except Exception as error:
@@ -63,12 +83,11 @@ def check_upload(data: bytes) -> list[tuple[str, str]]:
     """Reads a visitor's PDF, or raises PdfError if it is too big or has no text."""
     if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
         raise PdfError(f"This PDF is larger than {MAX_UPLOAD_MB} MB.")
-    pages = read_pages(data, max_pages=embedder().max_pages)
+    with apply_configuration(**UPLOAD_LIMITS):
+        pages = read_pages(data, embedder().max_pages, embedder().max_characters)
     characters = sum(len(text.strip()) for _, text in pages)
     if characters < MIN_CHARACTERS_PER_PAGE * max(len(pages), 1):
         raise PdfError("This PDF looks scanned: it has almost no text to search.")
-    if characters > embedder().max_characters:  # a few pages can hold a whole book's text
-        raise PdfError("This PDF has too much text for this free demo.")
     return pages
 
 

@@ -1,9 +1,12 @@
+import io
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from fpdf import FPDF
 from fpdf.enums import EncryptionMethod
+from pypdf import PageObject, PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
 from docrecall.embeddings import LOCAL, OPENAI, embedder
 from docrecall.ingest import (
@@ -118,6 +121,46 @@ def test_upload_with_too_much_text(monkeypatch):
     monkeypatch.setattr("docrecall.ingest.embedder", lambda: replace(OPENAI, max_characters=60))
     with pytest.raises(PdfError, match="too much text"):
         check_upload(make_pdf([SENTENCE, SENTENCE]))
+
+
+def packed_pdf(page_count, commands):
+    """A small file whose pages unpack into a great deal of text."""
+    writer = PdfWriter()
+    font = DictionaryObject({NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+                             NameObject("/BaseFont"): NameObject("/Helvetica")})
+    text = DecodedStreamObject()
+    text.set_data(b"BT /F1 12 Tf " + b"(word ) Tj " * commands + b"ET")
+    stream = writer._add_object(text.flate_encode())
+    for _ in range(page_count):
+        page = writer.add_blank_page(200, 200)
+        page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
+        page[NameObject("/Contents")] = stream
+    file = io.BytesIO()
+    writer.write(file)
+    return file.getvalue()
+
+
+def test_a_small_file_that_unpacks_into_a_huge_page_is_refused():
+    data = packed_pdf(1, 1_000_000)
+    assert len(data) < 100_000
+    with pytest.raises(PdfError, match="could not be read"):
+        check_upload(data)
+
+
+def test_reading_stops_at_the_page_that_passes_the_limit(monkeypatch):
+    read = []
+    extract = PageObject.extract_text
+    monkeypatch.setattr(PageObject, "extract_text", lambda page: read.append(page) or extract(page))
+    monkeypatch.setattr("docrecall.ingest.embedder", lambda: replace(OPENAI, max_characters=6000))
+    with pytest.raises(PdfError, match="too much text"):
+        check_upload(packed_pdf(50, 1000))
+    assert len(read) == 2
+
+
+def test_reading_stops_when_it_takes_too_long(monkeypatch):
+    monkeypatch.setattr("docrecall.ingest.MAX_READING_SECONDS", -1)
+    with pytest.raises(PdfError, match="too long"):
+        check_upload(make_pdf([SENTENCE]))
 
 
 def test_without_an_openai_key_the_free_model_reads_smaller_pdfs(monkeypatch):
