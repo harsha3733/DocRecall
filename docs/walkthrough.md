@@ -285,6 +285,19 @@ because `/health` says it.
 
 **Questions and passages must use the same model**, or their numbers cannot be compared. So the book has two indexes.
 
+### Measured on the laptop, 29 Dec 2026, one run each
+
+| | Free local model | OpenAI |
+|---|---|---|
+| Search, 20 main questions | 16 | 17 |
+| Search, 10 check questions | 9 | 9 |
+| Largest upload | 20 pages in 6 seconds | 100 pages in 6.8 seconds |
+
+One question more is within luck for a set this small. The gain is the bigger upload.
+
+Seven questions to `gpt-6-luna` each used the right tools and took 1 to 6 seconds. For the latest Git version it repeated what
+the web page said, and web pages can be out of date, as in part 3.
+
 ## Part 7: chats that survive a refresh
 
 Code: `docrecall/storage.py`, `frontend/src/remembered.js`. Tests: `tests/test_storage.py`.

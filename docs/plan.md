@@ -142,13 +142,14 @@
 
 - [x] **Step 1:** `models.py` uses the first key with a value: OpenAI, Claude, Grok, Groq. Tests with fake clients.
 - [x] **Step 2:** `embeddings.py` uses OpenAI, or the free local model with the 20-page limit.
-- [ ] **Step 3:** With a real OpenAI key: build the book's second index, search at least 16/20 and 9/10, time a 100-page upload.
+- [x] **Step 3:** With a real OpenAI key: the book's second index, search 17/20 and 9/10, a 100-page upload in 6.8 seconds.
 
 ### Task 7: Chats survive a refresh
 
 - [x] **Step 1:** `storage.py` keeps chats and uploads in Postgres for 7 days. Tests on a real Postgres.
 - [x] **Step 2:** The page remembers its chat id and opens the chat again.
-- [ ] **Step 3:** Try it with Neon, on the laptop and on Render.
+- [x] **Step 3:** Try it with Neon on the laptop.
+- [ ] **Step 4:** Try it on Render.
 
 ### Task 8: Scores, README, release
 
