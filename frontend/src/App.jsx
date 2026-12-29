@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import Answer from "./Answer";
-import { askQuestion, uploadPdf, wakeUp } from "./api";
+import { askQuestion, loadChat, saveChat, uploadPdf, wakeUp } from "./api";
 import Backdrop from "./Backdrop";
 import examples from "./examples.json";
+import { recall, remember } from "./remembered";
 import Steps from "./Steps";
 import { litPages } from "./text";
 
@@ -10,15 +11,17 @@ const BOOK = { id: null, title: "Pro Git", pages: 501 };
 const MAX_QUESTIONS = 10; // the same limit as docrecall/api.py
 const REPLAY_PAUSE = 700; // milliseconds between the steps of a saved run
 
-/** Wakes the free server as soon as the page opens. True while that takes long enough to mention. */
-function useWakingUp() {
+/** Wakes the free server as soon as the page opens. Waking is true while that takes long enough to mention. */
+function useServer() {
   const [waking, setWaking] = useState(false);
+  const [maxPages, setMaxPages] = useState(20); // the lower of the two limits, until the server answers
   useEffect(() => {
     wakeUp(() => setWaking(true))
+      .then((health) => health.max_pages && setMaxPages(health.max_pages))
       .catch(() => {}) // asking a question tries again and explains the problem
       .finally(() => setWaking(false));
   }, []);
-  return waking;
+  return { waking, maxPages };
 }
 
 /** Calls onFile with a file dropped anywhere on the page. */
@@ -73,7 +76,7 @@ function Reading({ reading }) {
   );
 }
 
-function Home({ onFile }) {
+function Home({ onFile, maxPages }) {
   return (
     <section className="middle">
       <h1 className="huge">
@@ -82,7 +85,7 @@ function Home({ onFile }) {
       </h1>
       <p>Get the answer, and the page it came from. If it isn't in there, DocRecall looks on the web and tells you so.</p>
       <UploadButton className="button main" onFile={onFile} />
-      <p className="small">Or drop it anywhere. Up to 20 pages, 10 MB. An outside AI service reads it, so please don't use private files.</p>
+      <p className="small">Or drop it anywhere. Up to {maxPages} pages, 10 MB. Its text and your chat are kept for 7 days, and outside AI services read them, so please don't use private files.</p>
     </section>
   );
 }
@@ -123,7 +126,8 @@ function PdfReady({ title }) {
 }
 
 export default function App() {
-  const [doc, setDoc] = useState(null); // null on the home screen
+  const [chat, setChat] = useState(null); // { id, doc }, or null on the home screen
+  const [restoring, setRestoring] = useState(() => recall() !== null); // opening the chat from before a refresh
   const [exchanges, setExchanges] = useState([]); // { question, answer, saved }
   const [question, setQuestion] = useState("");
   const [asking, setAsking] = useState(null); // the question being answered
@@ -131,10 +135,12 @@ export default function App() {
   const [reading, setReading] = useState(null); // the PDF being uploaded: its name and the newest event about it
   const [pointedPage, setPointedPage] = useState(null); // the page of the source being looked at
   const [error, setError] = useState("");
-  const waking = useWakingUp();
+  const { waking, maxPages } = useServer();
   const newest = useRef(null);
 
-  const busy = asking !== null || reading !== null;
+  const doc = chat?.doc;
+  const isBook = doc?.id === null;
+  const busy = asking !== null || reading !== null || restoring;
   const finished = exchanges.length >= MAX_QUESTIONS;
   const chatting = exchanges.length > 0 || asking !== null;
 
@@ -142,8 +148,27 @@ export default function App() {
     if (chatting) newest.current?.scrollIntoView?.({ block: "start" });
   }, [exchanges.length, asking, chatting]);
 
+  useEffect(() => {
+    const last = recall();
+    if (!last) return;
+    loadChat(last, () => {})
+      .then((saved) => {
+        if (!saved && last.asked) {
+          remember(null);
+          throw new Error("Your last chat is no longer kept. Chats are deleted after 7 days.");
+        }
+        setChat(last);
+        setExchanges(saved ?? []);
+      })
+      .catch((problem) => setError(problem.message))
+      .finally(() => setRestoring(false));
+  }, []);
+
+  /** Starts an empty chat about a document, or goes home when there is none. */
   function open(newDoc) {
-    setDoc(newDoc);
+    const newChat = newDoc && { id: crypto.randomUUID(), doc: newDoc };
+    setChat(newChat);
+    remember(newChat);
     setExchanges([]);
     setPointedPage(null);
     setError("");
@@ -157,7 +182,11 @@ export default function App() {
     setError("");
     try {
       const answer = await getAnswer((event) => setSteps((earlier) => [...earlier, event]));
-      setExchanges([...exchanges, { question: text, answer, saved }]);
+      const all = [...exchanges, { question: text, answer, saved }];
+      setExchanges(all);
+      saveChat(chat, all)
+        .then(() => recall()?.id === chat.id && remember({ ...chat, asked: true }))
+        .catch(() => setError("This answer could not be saved, so a refresh may lose it."));
     } catch (problem) {
       setError(problem.message);
       setQuestion(text);
@@ -200,7 +229,7 @@ export default function App() {
         <button type="button" className="logo" onClick={() => open(null)} disabled={busy}>
           DocRecall
         </button>
-        {doc === BOOK ? (
+        {isBook ? (
           <UploadButton className="button" onFile={upload} disabled={busy} />
         ) : (
           <button type="button" className="button" onClick={() => open(BOOK)} disabled={busy}>
@@ -211,8 +240,13 @@ export default function App() {
 
       <main>
         {reading && <Reading reading={reading} />}
-        {!reading && !doc && <Home onFile={upload} />}
-        {!reading && doc === BOOK && !chatting && (
+        {restoring && (
+          <section className="middle">
+            <p role="status">{waking ? "Waking up the free server to open your chat, about 30 seconds" : "Opening your chat"}</p>
+          </section>
+        )}
+        {!restoring && !reading && !doc && <Home onFile={upload} maxPages={maxPages} />}
+        {!reading && isBook && !chatting && (
           <DemoStart onPick={(example) => answerQuestion(example.question, (onEvent) => replay(example, onEvent), true)} />
         )}
         {!reading && doc?.id && !chatting && <PdfReady title={doc.title} />}

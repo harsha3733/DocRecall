@@ -1,11 +1,10 @@
 import json
 
-import httpx
 import pytest
-from groq import BadRequestError, RateLimitError
 
-from docrecall.agent import BadToolCall, LimitReached, ask, call_groq
+from docrecall.agent import ask
 from docrecall.ingest import build_document
+from docrecall.models import BadToolCall
 from docrecall.tools import WebResult
 
 DOC = build_document("Topics", [("1", "Cats hunt mice."), ("2", "Volcanoes throw out lava."), ("3", "Bread needs yeast.")])
@@ -111,7 +110,7 @@ def test_bad_tool_call_is_reported_back(bad):
     assert model.sent[1][-1]["content"].startswith("Error:")
 
 
-def test_tool_call_groq_rejects_is_tried_again():
+def test_tool_call_the_company_rejects_is_tried_again():
     model = FakeModel(BadToolCall(), say("Fine now."))
     assert run(model).text == "Fine now."
 
@@ -154,60 +153,6 @@ def test_lookalike_hyphens_and_spaces_become_real_ones():
 def test_empty_reply_is_an_error():
     with pytest.raises(RuntimeError):
         run(FakeModel(say("")))
-
-
-class FakeGroq:
-    """Stands in for the Groq client: raises or returns each scripted item in turn."""
-
-    def __init__(self, *items):
-        self.items = list(items)
-        self.chat = self.completions = self
-
-    def create(self, **request):
-        self.request = request
-        item = self.items.pop(0)
-        if isinstance(item, Exception):
-            raise item
-        return item
-
-
-def error(kind, status, headers=None, body=None):
-    request = httpx.Request("POST", "https://api.groq.com")
-    return kind("failed", response=httpx.Response(status, headers=headers, request=request), body=body)
-
-
-def completion(text):
-    from groq.types.chat import ChatCompletion
-
-    return ChatCompletion.model_validate({"id": "1", "created": 1, "model": "m", "object": "chat.completion", "choices": [
-        {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": text, "reasoning": "hidden"}}]})
-
-
-def test_short_limit_waits_and_tries_again():
-    waits = []
-    client = FakeGroq(error(RateLimitError, 429, {"retry-after": "5"}), completion("hi"))
-    assert call_groq([], True, waits.append, client=client, sleep=waits.append) == say("hi")
-    assert waits == [5, 5]
-
-
-@pytest.mark.parametrize("headers, daily", [({"retry-after": "3000"}, True), ({}, False)])
-def test_long_limit_stops(headers, daily):
-    client = FakeGroq(*[error(RateLimitError, 429, headers)] * 3)
-    with pytest.raises(LimitReached) as caught:
-        call_groq([], True, lambda s: None, client=client, sleep=lambda s: None)
-    assert caught.value.daily is daily
-
-
-def test_groq_rejecting_a_tool_call():
-    client = FakeGroq(error(BadRequestError, 400, body={"error": {"code": "tool_use_failed"}}))
-    with pytest.raises(BadToolCall):
-        call_groq([], True, lambda s: None, client=client)
-
-
-def test_no_tools_are_offered_when_not_allowed():
-    client = FakeGroq(completion("hi"))
-    call_groq([], False, lambda s: None, client=client)
-    assert "tools" not in client.request
 
 
 def test_reports_each_step_as_it_happens():

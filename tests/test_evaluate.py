@@ -8,8 +8,8 @@ def test_search_score():
          "Bread needs yeast.", "Trains run on rails.", "Violins have four strings.",
          "Penguins cannot fly.", "Chess has two queens.", "Rice grows in water.", "Glass is made from sand."], start=1)])
     questions = [
-        {"id": "q1", "kind": "book", "question": "What comes out of a volcano?", "pages": ["2"]},
-        {"id": "q2", "kind": "book", "question": "What comes out of a volcano?", "pages": ["99"]},
+        {"id": "q1", "kind": "book", "question": "What do volcanoes throw out?", "pages": ["2"]},
+        {"id": "q2", "kind": "book", "question": "What do volcanoes throw out?", "pages": ["99"]},
         {"id": "q3", "kind": "web", "question": "What is the news?", "pages": []},
     ]
     assert search_score(doc, questions) == (1, ["q2"])

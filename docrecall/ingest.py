@@ -4,24 +4,18 @@ import io
 import json
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from functools import cache
 from pathlib import Path
 
 import faiss
-import numpy as np
-from fastembed import TextEmbedding
 from pypdf import PdfReader
+
+from docrecall.embeddings import embedder
 
 CHUNK_SIZE = 500
 CHUNK_OVERLAP = 75
 PASSAGES_PER_SEARCH = 8
 MAX_UPLOAD_MB = 10
-MAX_UPLOAD_PAGES = 20
-MAX_UPLOAD_CHARACTERS = 80_000  # a few pages can hold a whole book's text
 MIN_CHARACTERS_PER_PAGE = 50
-EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
-# This model was trained to find passages for questions that start with these words. fastembed does not add them.
-QUESTION_PREFIX = "Represent this sentence for searching relevant passages: "
 
 
 class PdfError(ValueError):
@@ -69,11 +63,11 @@ def check_upload(data: bytes) -> list[tuple[str, str]]:
     """Reads a visitor's PDF, or raises PdfError if it is too big or has no text."""
     if len(data) > MAX_UPLOAD_MB * 1024 * 1024:
         raise PdfError(f"This PDF is larger than {MAX_UPLOAD_MB} MB.")
-    pages = read_pages(data, max_pages=MAX_UPLOAD_PAGES)
+    pages = read_pages(data, max_pages=embedder().max_pages)
     characters = sum(len(text.strip()) for _, text in pages)
     if characters < MIN_CHARACTERS_PER_PAGE * max(len(pages), 1):
         raise PdfError("This PDF looks scanned: it has almost no text to search.")
-    if characters > MAX_UPLOAD_CHARACTERS:
+    if characters > embedder().max_characters:  # a few pages can hold a whole book's text
         raise PdfError("This PDF has too much text for this free demo.")
     return pages
 
@@ -92,42 +86,37 @@ def chunk_pages(pages: list[tuple[str, str]]) -> list[Chunk]:
     return chunks
 
 
-@cache
-def embedding_model() -> TextEmbedding:
-    return TextEmbedding(EMBEDDING_MODEL)
-
-
 def build_document(
     title: str, pages: list[tuple[str, str]], on_progress: Callable[[int, int], None] = lambda done, total: None
 ) -> Document:
     chunks = chunk_pages(pages)
-    vectors = []
-    # One at a time was as fast as batches and used 35 MB less memory
-    for vector in embedding_model().embed([c.text for c in chunks], batch_size=1):
-        vectors.append(vector)
-        on_progress(len(vectors), len(chunks))
-    vectors = np.array(vectors, dtype="float32")
-    # The vectors have length 1, so the inner product is the cosine similarity
-    index = faiss.IndexFlatIP(vectors.shape[1])
-    index.add(vectors)
+    # The embeddings have length 1, so the inner product is the cosine similarity
+    index = faiss.IndexFlatIP(embedder().length)
+    for vectors in embedder().embed([c.text for c in chunks]):
+        index.add(vectors)
+        on_progress(index.ntotal, len(chunks))
     return Document(title, chunks, index)
 
 
 def search(doc: Document, query: str, k: int = PASSAGES_PER_SEARCH) -> list[Chunk]:
     """Returns the k chunks closest in meaning to the query, best first."""
-    vector = np.array(list(embedding_model().embed([QUESTION_PREFIX + query])), dtype="float32")
+    [vector] = embedder().embed([embedder().question_prefix + query])
     _, rows = doc.index.search(vector, min(k, len(doc.chunks)))
     return [doc.chunks[row] for row in rows[0]]
+
+
+def index_file(folder: Path) -> Path:
+    return folder / f"index-{embedder().name}.faiss"
 
 
 def save_document(doc: Document, folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     data = {"title": doc.title, "chunks": [asdict(c) for c in doc.chunks]}
     (folder / "chunks.json").write_text(json.dumps(data, ensure_ascii=False, indent=0), encoding="utf-8")
-    faiss.write_index(doc.index, str(folder / "index.faiss"))
+    faiss.write_index(doc.index, str(index_file(folder)))
 
 
 def load_document(folder: Path) -> Document:
     data = json.loads((folder / "chunks.json").read_text(encoding="utf-8"))
-    index = faiss.read_index(str(folder / "index.faiss"))
+    index = faiss.read_index(str(index_file(folder)))
     return Document(data["title"], [Chunk(**c) for c in data["chunks"]], index)

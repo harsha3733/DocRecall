@@ -11,7 +11,7 @@ const PDF_ANSWER = {
 };
 
 let replies; // address -> a function that gives the Response
-let sent; // every request except /health
+let sent; // every request except /health and /chat
 
 function stream(...events) {
   // Cut in the middle of a line, as a network may do
@@ -33,11 +33,20 @@ const refuse = (status, detail) => new Response(JSON.stringify({ detail }), { st
 beforeEach(() => {
   HTMLCanvasElement.prototype.getContext = () => null; // jsdom cannot draw
   sent = [];
-  replies = { "/health": () => new Response("{}"), "/ask": () => stream(PDF_ANSWER) };
+  localStorage.clear();
+  let kept = null; // what the server has saved
+  replies = {
+    "/health": () => new Response("{}"),
+    "/ask": () => stream(PDF_ANSWER),
+    "/chat": ({ method, body }) => {
+      if (method === "PUT") kept = JSON.parse(body).exchanges;
+      return method === "PUT" ? new Response(null, { status: 204 }) : new Response(JSON.stringify({ exchanges: kept }));
+    },
+  };
   vi.stubGlobal("fetch", async (url, options) => {
     const path = new URL(url).pathname;
-    if (path !== "/health") sent.push({ path, body: options.body });
-    return replies[path]();
+    if (path !== "/health" && path !== "/chat") sent.push({ path, body: options.body });
+    return replies[path](options);
   });
 });
 
@@ -73,6 +82,12 @@ test("home offers an upload and the demo, and no questions", async () => {
   expect(screen.getByRole("button", { name: examples[0].question })).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "DocRecall" }));
   expect(screen.getByRole("heading", { name: /Ask your PDF/ })).toBeTruthy();
+});
+
+test("home names the page limit the server has", async () => {
+  replies["/health"] = () => new Response('{"max_pages":100}');
+  render(<App />);
+  expect(await screen.findByText(/Up to 100 pages/)).toBeTruthy();
 });
 
 test("the main point stands out, and the details follow", async () => {
@@ -295,4 +310,40 @@ test("the light follows the cursor", () => {
   window.dispatchEvent(new MouseEvent("pointermove", { clientX: 40, clientY: 70 }));
   expect(document.documentElement.style.getPropertyValue("--x")).toBe("40px");
   expect(document.documentElement.style.getPropertyValue("--y")).toBe("70px");
+});
+
+test("a refresh brings the chat back", async () => {
+  const { unmount } = await openDemo();
+  await ask("How do I rename a remote?");
+  await findAnswer();
+  await waitFor(() => expect(localStorage["docrecall-chat"]).toContain("asked"));
+  unmount();
+  render(<App />);
+  expect(screen.queryByText(/Ask your PDF/)).toBeNull();
+  await findAnswer();
+  expect(screen.getByRole("heading", { name: "How do I rename a remote?" })).toBeTruthy();
+  await ask("And then?");
+  await waitFor(() => expect(JSON.parse(sent[1].body).history).toHaveLength(1));
+});
+
+test("a chat that was deleted after 7 days is explained", async () => {
+  localStorage["docrecall-chat"] = JSON.stringify({ id: "x", doc: { id: null, title: "Pro Git", pages: 501 }, asked: true });
+  render(<App />);
+  expect((await screen.findByRole("alert")).textContent).toMatch(/7 days/);
+  expect(screen.getByText(/Ask your PDF/)).toBeTruthy();
+  expect(localStorage["docrecall-chat"]).toBeUndefined();
+});
+
+test("an answer that could not be saved is still shown", async () => {
+  replies["/chat"] = () => new Response("", { status: 500 });
+  await openDemo();
+  await ask("How?");
+  await findAnswer();
+  expect((await screen.findByRole("alert")).textContent).toMatch(/could not be saved/);
+});
+
+test("going home forgets the chat", async () => {
+  await openDemo();
+  await userEvent.click(screen.getByRole("button", { name: "DocRecall" }));
+  expect(localStorage["docrecall-chat"]).toBeUndefined();
 });

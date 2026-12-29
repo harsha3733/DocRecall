@@ -1,7 +1,11 @@
+from dataclasses import replace
+from pathlib import Path
+
 import pytest
 from fpdf import FPDF
 from fpdf.enums import EncryptionMethod
 
+from docrecall.embeddings import LOCAL, OPENAI, embedder
 from docrecall.ingest import (
     PdfError,
     build_document,
@@ -12,7 +16,9 @@ from docrecall.ingest import (
     save_document,
     search,
 )
+from tests.conftest import FAKE
 
+BOOK_FOLDER = Path(__file__).parent.parent / "book"
 THREE_PAGES = [
     ("1", "Cats sleep most of the day and hunt mice at night."),
     ("2", "An invoice lists what a customer owes and when to pay it."),
@@ -58,13 +64,16 @@ def test_empty_pages_make_no_chunks():
 
 def test_search_finds_the_right_page():
     doc = build_document("Three topics", THREE_PAGES)
-    assert search(doc, "lava eruption", k=1)[0].page == "3"
+    assert search(doc, "molten rock", k=1)[0].page == "3"
 
 
-def test_building_reports_progress():
+def test_passages_are_sent_in_batches_and_progress_reported(monkeypatch):
+    monkeypatch.setattr("docrecall.embeddings.PASSAGES_PER_REQUEST", 2)
+    FAKE.sent.clear()
     seen = []
     build_document("Three topics", THREE_PAGES, on_progress=lambda done, total: seen.append((done, total)))
-    assert seen == [(1, 3), (2, 3), (3, 3)]
+    assert seen == [(2, 3), (3, 3)]
+    assert [len(texts) for texts in FAKE.sent] == [2, 1]
 
 
 def test_search_asks_for_more_than_there_is():
@@ -80,7 +89,7 @@ def test_save_and_load_give_same_results(tmp_path):
 
 
 def test_good_upload_is_read():
-    assert len(check_upload(make_pdf([SENTENCE, SENTENCE]))) == 2
+    assert len(check_upload(make_pdf([SENTENCE] * 100))) == 100
 
 
 def test_pdf_that_only_restricts_printing_is_read():
@@ -94,7 +103,7 @@ def test_pdf_that_only_restricts_printing_is_read():
         (b"this is not a pdf", "could not be read"),
         (make_pdf([SENTENCE], password="secret"), "password"),
         (make_pdf([SENTENCE], password="secret", method=EncryptionMethod.AES_256), "password"),
-        (make_pdf([SENTENCE] * 21), "20 pages"),
+        (make_pdf([SENTENCE] * 101), "100 pages"),
         (b"%PDF-1.4" + b"0" * (10 * 1024 * 1024), "10 MB"),
         (make_pdf(["", ""]), "looks scanned"),
     ],
@@ -106,6 +115,21 @@ def test_bad_uploads(data, message):
 
 
 def test_upload_with_too_much_text(monkeypatch):
-    monkeypatch.setattr("docrecall.ingest.MAX_UPLOAD_CHARACTERS", 60)
+    monkeypatch.setattr("docrecall.ingest.embedder", lambda: replace(OPENAI, max_characters=60))
     with pytest.raises(PdfError, match="too much text"):
         check_upload(make_pdf([SENTENCE, SENTENCE]))
+
+
+def test_without_an_openai_key_the_free_model_reads_smaller_pdfs(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    assert embedder() is LOCAL
+    assert search(build_document("Three topics", THREE_PAGES), "lava eruption", k=1)[0].page == "3"
+    with pytest.raises(PdfError, match="20 pages"):
+        check_upload(make_pdf([SENTENCE] * 21))
+
+
+@pytest.mark.parametrize("key", ["", "set"])
+def test_the_book_is_ready_for_both(monkeypatch, key):
+    monkeypatch.setenv("OPENAI_API_KEY", key)
+    book = load_document(BOOK_FOLDER)
+    assert (book.index.ntotal, book.index.d) == (len(book.chunks), embedder().length)

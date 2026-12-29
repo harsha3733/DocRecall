@@ -1,4 +1,7 @@
-"""The agent's calculator and web lookup. The third tool, searching the PDF, is in ingest.py."""
+"""The agent's calculator and web lookup, and how all three tools are described to the model.
+
+The third tool, searching the PDF, is in ingest.py.
+"""
 
 import ast
 import operator
@@ -68,3 +71,26 @@ def web_lookup(query: str) -> list[WebResult]:
     client = TavilyClient(api_key=os.environ["TAVILY_API_KEY"])
     results = client.search(query, max_results=WEB_RESULTS)["results"]
     return [WebResult(r["title"], r["url"], r["content"][:WEB_TEXT_LENGTH]) for r in results]
+
+
+def describe_tool(name: str, description: str, argument: str, argument_description: str) -> dict:
+    return {
+        "type": "function",
+        "function": {
+            "name": name,
+            "description": description,
+            "parameters": {
+                "type": "object",
+                "properties": {argument: {"type": "string", "description": argument_description}},
+                "required": [argument],
+            },
+        },
+    }
+
+
+TOOLS = [
+    describe_tool("search_pdf", "Finds the passages of the PDF closest in meaning to the query.", "query", "What to look for"),
+    describe_tool("web_lookup", "Searches the web.", "query", "What to look for"),
+    describe_tool("calculator", "Works out a sum.", "expression", "Numbers with + - * / % ** ( ), such as 2480 * 15 / 100"),
+]
+ARGUMENT_OF = {t["function"]["name"]: t["function"]["parameters"]["required"][0] for t in TOOLS}

@@ -2,8 +2,9 @@
 
 from pathlib import Path
 
-from docrecall.agent import LimitReached, ask
+from docrecall.agent import ask
 from docrecall.ingest import load_document
+from docrecall.models import LimitReached
 
 if __name__ == "__main__":
     book = load_document(Path(__file__).parent.parent / "book")

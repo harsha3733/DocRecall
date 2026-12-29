@@ -26,7 +26,7 @@ A model cannot read a 500-page book for every question, so we find the few passa
 "Lava eruption" finds a page about a volcano and molten rock, though neither word is on it. That is the difference
 from an ordinary word search.
 
-`check_upload` protects the page from bad files: over 10 MB, over 20 pages, too much text, locked, damaged or scanned. Each gives a
+`check_upload` protects the page from bad files: over 10 MB, too many pages, too much text, locked, damaged or scanned. Each gives a
 plain message. `save_document` and `load_document` store a finished index, so the book is prepared only once.
 
 ### Why these choices
@@ -44,7 +44,7 @@ plain message. `save_document` and `load_document` store a finished index, so th
 
 ## Part 2: the book and the search score
 
-Code: `book/build_book.py`, `evaluation/evaluate.py`. Data: `book/chunks.json`, `book/index.faiss`,
+Code: `book/build_book.py`, `evaluation/evaluate.py`. Data: `book/chunks.json`, `book/index-*.faiss`,
 `evaluation/questions.json`.
 
 **The book.** *Pro Git* is prepared once on our machine and the result is saved in `book/`, so visitors don't wait.
@@ -157,7 +157,7 @@ cannot answer, 1 sum and 2 web questions.
 - **Speed:** 4 to 30 seconds. Most of the slow ones were waiting for the limit of 8,000 tokens a minute.
 - **Found and fixed:** the model wrote a lookalike hyphen in commands, so a copied command would have failed.
 
-Ten questions is a trial, not the final score. Part 6 runs all 30.
+Ten questions is a trial, not the final score. Part 8 runs all 30.
 
 ## Part 4: the web API
 
@@ -183,10 +183,8 @@ thread, which puts events in a queue, and sends each one at once as a line of JS
 
 ### Why these choices
 
-- **The page keeps the chat and sends it with every question.** The API stores no chats, so the free server can fall
-  asleep and wake up without losing the conversation about the book. This is called a stateless API.
-- **Uploads stay in memory, the newest 10.** No database and nothing on disk. The cost: a restart forgets them, and the
-  visitor is asked to upload again.
+- **The page sends the chat with every question**, so the API can fall asleep and wake up in the middle of a conversation.
+- **The newest 10 uploads stay in memory.** Part 7 also keeps them in a database, so a restart no longer loses them.
 - **One upload is read at a time**, because the server has a tenth of a processor.
 - **The model loads once, at the start.** Two visitors loading it at the same moment would need twice the memory.
 - **Passages are embedded one at a time.** Measured on 100 passages: 6.0 seconds and 264 MB, against 7.2 seconds and
@@ -211,7 +209,6 @@ requests with error 502, so the page checks `/health` until it answers before se
 - **The 10-question limit is a courtesy, not protection.** The page sends the chat, so a program could send an empty
   one each time. Groq's own daily limit is what stops overuse. A real product would have logins or limits per address.
 - **"Only our page" is a browser rule** (called CORS). A program that is not a browser ignores it.
-- **Uploads would be lost with several servers**, since each has its own memory. A larger product would use a database.
 
 ## Part 5: the page
 
@@ -262,4 +259,67 @@ plain text; only links from Tavily's results work, and only `http` and `https` o
 - The answer appears all at once. Sending it word by word would feel faster still.
 - The highlight picks the sentence sharing most uncommon words with the answer, for its length. It can miss when the answer
   uses other words.
-- Reloading the page loses the chat.
+- Reloading while an answer is being written loses that question.
+
+## Part 6: choosing the AI by its key, and bigger PDFs
+
+Code: `docrecall/models.py`, `docrecall/embeddings.py`. Tests: `tests/test_models.py`, `tests/test_ingest.py`.
+
+The app has two AI jobs, and they are chosen separately.
+
+| Job | Who does it |
+|---|---|
+| Writing the answers | The first key with a value: OpenAI, Claude, Grok, Groq |
+| Turning text into numbers for search | OpenAI if its key has a value, otherwise a free model on our own machine |
+
+**Choosing the company** (`provider`). `PROVIDERS` is a list with one line per company: its key, model and address. The code
+walks down the list and takes the first key that is not empty. To prefer another company, move its line up.
+This looks only at whether a key is there. If the chosen company is down, the app does not switch to the next one.
+
+**One language, one translator.** OpenAI, Grok and Groq accept the same requests (`call_openai_style`). Claude has its own
+form, so `call_claude` translates both ways. The agent does not know which company answers.
+
+**Why 100 pages now.** Turning text into numbers was the slow step: 37 seconds for 20 pages on Render's small processor.
+OpenAI does that work on its own servers. Without its key the limit goes back to 20 pages, and the page shows the right one
+because `/health` says it.
+
+**Questions and passages must use the same model**, or their numbers cannot be compared. So the book has two indexes.
+
+### Measured on the laptop, 29 Dec 2026, one run each
+
+| | Free local model | OpenAI |
+|---|---|---|
+| Search, 20 main questions | 16 | 17 |
+| Search, 10 check questions | 9 | 9 |
+| Largest upload | 20 pages in 6 seconds | 100 pages in 6.8 seconds |
+
+One question more is within luck for a set this small. The gain is the bigger upload.
+
+Seven questions to `gpt-6-luna` each used the right tools and took 1 to 6 seconds. For the latest Git version it repeated what
+the web page said, and web pages can be out of date, as in part 3.
+
+## Part 7: chats that survive a refresh
+
+Code: `docrecall/storage.py`, `frontend/src/remembered.js`. Tests: `tests/test_storage.py`.
+
+1. A new chat gets a long random id, made in the browser. The browser remembers it in `localStorage`.
+2. After each answer the page sends the whole chat to `PUT /chat`, and the API saves it in Postgres.
+3. After a refresh the page sends its id to `GET /chat` and gets the chat back.
+4. An uploaded PDF is saved too: its passages and their numbers, not the file. If the server has restarted, the first
+   question loads it again (`find_upload`).
+
+Two tables, `documents` and `chats`, are created on first use. Each row has `last_used`. After 7 days without a question a row is
+never shown again, and the next save deletes it.
+
+### Why these choices
+
+- **No logins.** The random id works like a key, so it travels in a header and not in the address, which ends up in logs.
+- **Postgres on Neon** does not expire on the free plan, and is in Singapore like our server.
+- **FAISS still does the searching.** Postgres can search numbers too (`pgvector`), but one PDF fits in memory, so the
+  database only stores.
+- **If the database is down**, uploads and questions still work, and the page says the answer could not be saved.
+
+### What could be better
+
+- A chat opens only in the browser that started it. Logins would fix that.
+- Old rows are deleted when somebody saves a chat or PDF, so with no visitors they stay longer, though nobody can open them.

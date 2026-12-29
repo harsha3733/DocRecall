@@ -5,18 +5,27 @@ services:
     runtime: python
     plan: free
     region: singapore
-    # The second command downloads the embedding model now, so waking up does not have to
-    buildCommand: uv sync --locked --no-dev && uv run --no-sync python -c "from docrecall.ingest import embedding_model; embedding_model()"
+    buildCommand: uv sync --locked --no-dev && uv run --no-sync python -c "from docrecall.embeddings import local_model; local_model()"
     startCommand: uv run --no-sync uvicorn docrecall.api:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     autoDeployTrigger: checksPass
     envVars:
+      # Where the build puts the free embedding model, which is used when there is no OpenAI key
       - key: FASTEMBED_CACHE_PATH
         value: model_cache
-      # Typed into Render's page, never written here
+      # Typed into Render's page, never written here. The first AI key with a value is used, in this order.
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: XAI_API_KEY
+        sync: false
       - key: GROQ_API_KEY
         sync: false
       - key: TAVILY_API_KEY
+        sync: false
+      # Where chats and uploaded PDFs are kept (Neon)
+      - key: DATABASE_URL
         sync: false
       # The only page browsers may call the API from
       - key: PAGE_URL

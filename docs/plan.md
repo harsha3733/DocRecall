@@ -138,7 +138,20 @@
 - [x] **Step 3b:** Redesign after the owner's review: one idea per screen, "Try demo" at the top right, drifting pages that light up while the agent reads them, and the answer as the brightest thing on the screen.
 - [ ] **Step 4:** Use the page in a browser: a book question, a follow-up, one the book can't answer, an upload, a phone-width window. Deploy on Render.
 
-### Task 6: Scores, README, release
+### Task 6: AI chosen by key, PDFs of 100 pages
+
+- [x] **Step 1:** `models.py` uses the first key with a value: OpenAI, Claude, Grok, Groq. Tests with fake clients.
+- [x] **Step 2:** `embeddings.py` uses OpenAI, or the free local model with the 20-page limit.
+- [x] **Step 3:** With a real OpenAI key: the book's second index, search 17/20 and 9/10, a 100-page upload in 6.8 seconds.
+
+### Task 7: Chats survive a refresh
+
+- [x] **Step 1:** `storage.py` keeps chats and uploads in Postgres for 7 days. Tests on a real Postgres.
+- [x] **Step 2:** The page remembers its chat id and opens the chat again.
+- [x] **Step 3:** Try it with Neon on the laptop.
+- [ ] **Step 4:** Try it on Render.
+
+### Task 8: Scores, README, release
 
 **Files:** Modify `evaluation/evaluate.py`, `tests/test_evaluate.py`; create `README.md`, `evaluation/results.json`
 
